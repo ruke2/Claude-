@@ -1,7 +1,8 @@
 # チャンピオンズカップ 2026
 
 - 2026年12月6日(日) 中京11R ダート1800m G1、15:40発走。race_id 202607040211(config.json)。
-- 担当: レース別チャット「チャンピオンズC 2026」(ブランチ claude/race-championscup_2026)。統括室への報告先とセッションIDは、立ち上げ時の指示に書かれている(このファイルに追記すること)。
+- 担当: レース別チャット「チャンピオンズC 2026」(セッション session_01MC3bAG5JiFqCZfiNv2Wv8W、ブランチ claude/race-championscup_2026)。
+- 報告先: 統括室(セッション session_01MC3bAGnSyLS8HN3R2xJ3M2、ブランチ claude/hq)。
 
 ## 日程(自動実行の予定、時刻は日本時間)
 | 日時 | 内容 | 担当部署 |

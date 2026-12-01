@@ -21,3 +21,10 @@
 - 新しい知見は、レース固有なら `races/<名>/KNOWLEDGE.md`、他のレースにも使えるものは統括室に報告し、統括室が `japancup/KNOWLEDGE.md`(共通ナレッジ)に取り込む。
 - 回収率や的中を保証する表現は使わない。
 - ネットワーク: netkeiba(db・race)、JRA、note.com が許可されている。ギャンブルデータバンクのコネクタ(mcp__b531254b...)はセカンドオピニオンとしてだけ使う(共通ナレッジ K-15)。
+
+## セッション一覧
+| 名前 | セッションID | ブランチ |
+|---|---|---|
+| 統括室 | session_01MC3bAGnSyLS8HN3R2xJ3M2 | claude/hq |
+| チャンピオンズC 2026 | session_01MC3bAG5JiFqCZfiNv2Wv8W | claude/race-championscup_2026 |
+| (旧)ジャパンカップ2026 の作業チャット | session_01MC3bAH5uiCUsGcwUh53mWw | claude/new-session-ymzi04 |
