@@ -36,7 +36,7 @@ def main():
     ap.add_argument('--g1-bias')
     ap.add_argument('--holdout-from', type=int)
     A = ap.parse_args()
-    D = load_pool(f'{DATA}/japancup_1990_2026_data.csv', f'{DATA}/japancup_bias_1990_2025.csv',
+    D = load_pool(f'{DATA}/japancup_1990_2026_data.csv', f'{DATA}/japancup_bias_1990_2026.csv',
                   f'{DATA}/g1_2006_2026_data.csv', A.g1_bias, f'{DATA}/jockey_year.csv')
     sel = list(range(2006, (A.holdout_from or 2026)))
     grid = [(w, jk, wt, lam) for w in (0.0, 0.3, 0.5, 1.0) for jk in (False, True) for wt in (False, True) for lam in (10, 30, 100)]

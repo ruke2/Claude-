@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(HERE, '..'))
 from jc.model import load_pool, loyo, summarize, FEATS, BIAS
 
 DATA = os.path.join(HERE, '..', 'data')
-D = load_pool(f'{DATA}/japancup_1990_2026_data.csv', f'{DATA}/japancup_bias_1990_2025.csv',
+D = load_pool(f'{DATA}/japancup_1990_2026_data.csv', f'{DATA}/japancup_bias_1990_2026.csv',
               f'{DATA}/g1_2006_2026_data.csv', f'{DATA}/g1_bias_2006_2026.csv', f'{DATA}/jockey_year.csv')
 JC = list(range(2006, 2026))
 G1 = [int(k) for k in sorted(D.loc[(D['レース種別'] != 'JC') & D['着順数値'].notna(), '年'].unique())]

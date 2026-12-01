@@ -34,7 +34,7 @@ scripts/find_graded.py / compare_expand.py   芝2000〜2500m 重賞の抽出と�
 tests/test_core.py                     検査(特徴量の定義・Harville・当日式と本体の一致)
 tests/tennosho_ref.csv                 検査用の天皇賞・秋データ(2006〜2026)
 data/japancup_1990_2026_data.csv       学習データ+2026年出走馬(592行)
-data/japancup_bias_1990_2025.csv       JC 当日の JC より前の芝レースの前残り度・内外度(36年)
+data/japancup_bias_1990_2026.csv       JC 当日の JC より前の芝レースの前残り度・内外度(36年)
 data/odds_MMDD_HHMM.csv data/umaban_MMDD.csv data/result_2026.csv   当日入力・結果(列だけ)
 out/                                   学習結果の出力先
 ```
@@ -45,9 +45,9 @@ pip install numpy pandas scipy requests beautifulsoup4 lxml
 python3 scripts/fetch_netkeiba.py --races data/race_ids.csv --out data/japancup_1990_2026_data.csv \
     --entries 202605050812 --entries-year 2026 --entries-date 2026-11-29 --cache data/raw
 python3 tests/test_core.py
-python3 scripts/fetch_bias.py --races data/race_ids.csv --out data/japancup_bias_1990_2025.csv --cache data/raw
+python3 scripts/fetch_bias.py --races data/race_ids.csv --out data/japancup_bias_1990_2026.csv --cache data/raw
 python3 scripts/loyo.py data/japancup_1990_2026_data.csv            # 既定: 2006〜2025年、λ=30、基本+当日バイアス(6.3)
-python3 scripts/optimize.py data/japancup_1990_2026_data.csv --bias data/japancup_bias_1990_2025.csv --out out/opt.json [--holdout-from 2021]
+python3 scripts/optimize.py data/japancup_1990_2026_data.csv --bias data/japancup_bias_1990_2026.csv --out out/opt.json [--holdout-from 2021]
 python3 scripts/train.py data/japancup_1990_2026_data.csv --year 2026 --outdir out
 python3 scripts/day_bias.py --date 2026-11-29 --jc 202605050812     # 当日11R終了後 → --fb・--io の値
 python3 scripts/score_day.py out/model_2026.json out/japancup_2026_tenkai.csv data/odds_1129_1510.csv --pace 1.2 --fb F --io I --umaban data/umaban_1126.csv
@@ -287,3 +287,18 @@ python3 scripts/score_day.py out/model_2026.json out/japancup_2026_tenkai.csv da
   4. ペース予測(0.55秒)は平均より速い方向で当たったが、先行×ペース・上がり×ペースの係数が小さく、スコアへの影響はほぼ無かった。
 - 買い目(scripts/bet_plan.py、13:35時点のオッズで作成): 案A・B・C とも 3連複 8-9-16 が的中。案A(ワイド4-9+3連複9軸)6,000円で払戻10,200円、案B 6,000円で7,140円、案C(馬連4-9+3連複9軸)6,000円で12,240円。3連複のオッズは 11.0 → 確定10.2 に下がったが、どの案もガミらなかった。ワイド・馬連(4-9、6-9)は外れ。
 - 注意: 1レースの結果で、モデルの良し悪しは判断できない(20年の検証での差は約3%)。上の 1・2 は、結果を見る前から仕様として分かっていた弱点で、次の版で1年除外検証にかけて見直す。
+
+### 10.1 結果を反映したデータの補正と再検証(2026-12-01)
+- data/race_ids.csv に 2026年(202605050812、出典 https://db.netkeiba.com/race/list/20261129/)を追加し、学習データの2026年の行を確定結果で作り直した。過去成績の列は、出走前に作ったデータと全馬で一致。
+- 当日バイアスに2026年を加えた(data/japancup_bias_1990_2026.csv。旧 1990_2025 は削除し、参照を切り替えた)。1990〜2025年の値は旧ファイルと一致。2026年は 前残り度 +1.122・内外度 +0.756(基準は1990〜2025年のまま)。
+- 不具合の修正: 同じオッズの馬の人気帯(KNOWLEDGE.md K-07)、fetch_bias の年の型(K-08)。
+- 補正候補の検証(scripts/compare_fix.py、JC 2006〜2026年の1年除外、採用ルールは事前に固定)。値は人気帯の修正後:
+| 候補 | 21年全体 PL / 3着内LL | 2006〜2020年 PL | 2021〜2026年 PL | 2026年 PL |
+|---|---|---|---|---|
+| A0 現行 | 110.393 / 0.2820 | 84.753 | 25.640 | 4.957 |
+| N 人気帯の係数を外す | 110.078 / 0.2808 | 83.894 | 26.184 | 4.772 |
+| F 東京未経験の外国馬の東京芝3着内率を欠損に | 110.648 / 0.2831 | 85.144 | 25.504 | 4.884 |
+| NF 両方 | 110.257 / 0.2816 | 84.263 | 25.994 | 4.684 |
+| 人気だけ | 111.732 / 0.2885 | 85.264 | 26.468 | 4.446 |
+- 採用ルール(全体の PL が A0 より小さく、かつ 2021〜2026年の PL が A0 以下)を満たす候補は無く、A0 を維持。人気帯の修正前の A0 は全体 110.490・2021〜2026年 25.756 で、修正によって改善した。
+- 学習期間を 2006〜2026年(21年)に延長して学習し直した(train.py・loyo.py の既定値を変更)。主な係数: log市場確率 1.0615、東京芝3着内率 0.4562、2番人気 −0.3698、枠 −0.2586、上がり差 −0.2477、kfb 0.4874、kio 0.2489、JC平均ペース 1.105秒。1年除外(21年): PL 110.393(人気だけ 111.732)、3着内対数損失 0.2820(0.2885)、印8頭の3着内 60/63、勝ち馬が印内 20年。

@@ -55,7 +55,7 @@ def test_day_formula_matches_model():
 def test_day_formula_with_bias_matches_model():
     """JC データ・当日バイアス込みで、当日式(day_score)とモデル本体のスコアが一致する"""
     data = os.path.join(HERE, '..', 'data', 'japancup_1990_2026_data.csv')
-    bias = os.path.join(HERE, '..', 'data', 'japancup_bias_1990_2025.csv')
+    bias = os.path.join(HERE, '..', 'data', 'japancup_bias_1990_2026.csv')
     if not os.path.exists(bias) or pd.read_csv(data, encoding='utf-8-sig').empty:
         return
     d = M.load(data, bias=bias)

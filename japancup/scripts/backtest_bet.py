@@ -22,7 +22,7 @@ P = os.path.join(HERE, '..', 'data') + '/'
 
 
 def predictions():
-    D = load_pool(P + 'japancup_1990_2026_data.csv', P + 'japancup_bias_1990_2025.csv', P + 'g1_2006_2026_data.csv',
+    D = load_pool(P + 'japancup_1990_2026_data.csv', P + 'japancup_bias_1990_2026.csv', P + 'g1_2006_2026_data.csv',
                   P + 'g1_bias_2006_2026.csv', P + 'jockey_year.csv', graded_path=P + 'graded_2011_2026_data.csv',
                   graded_ids=P + 'graded_race_ids.csv', jc_ids=P + 'race_ids.csv', g1_ids=P + 'g1_race_ids.csv')
     D = D[(D['暦年'] >= 2006)]

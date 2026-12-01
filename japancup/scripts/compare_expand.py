@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(HERE, '..'))
 from jc.model import load_pool, loyo, summarize, FEATS, BIAS
 
 P = os.path.join(HERE, '..', 'data') + '/'
-D = load_pool(P + 'japancup_1990_2026_data.csv', P + 'japancup_bias_1990_2025.csv', P + 'g1_2006_2026_data.csv',
+D = load_pool(P + 'japancup_1990_2026_data.csv', P + 'japancup_bias_1990_2026.csv', P + 'g1_2006_2026_data.csv',
               P + 'g1_bias_2006_2026.csv', P + 'jockey_year.csv', graded_path=P + 'graded_2011_2026_data.csv',
               graded_ids=P + 'graded_race_ids.csv', jc_ids=P + 'race_ids.csv', g1_ids=P + 'g1_race_ids.csv')
 JC = list(range(2006, 2026))

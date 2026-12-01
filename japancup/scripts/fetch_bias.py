@@ -1,6 +1,6 @@
 """JC 当日のトラックバイアス(前残り度・内外度)を netkeiba から集計する。
 
-python3 scripts/fetch_bias.py --races data/race_ids.csv --out data/japancup_bias_1990_2025.csv [--cache data/raw]
+python3 scripts/fetch_bias.py --races data/race_ids.csv --out data/japancup_bias_1990_2026.csv [--cache data/raw]
 
 対象: JC と同じ開催(race_id の先頭10桁が同じ)で、JC より前に行われた芝の平地レース(2021年以降は 1R〜11R、
 それ以前は JC が 10R・11R のためそれより前)。各レースの1〜3着馬(同着を含む、着順が数字の馬)について
@@ -66,7 +66,7 @@ def main():
     F.CACHE = A.cache
     rows = []
     for rc in csv.DictReader(open(A.races, encoding='utf-8-sig')):
-        y, jc = rc[A.key], rc['race_id']
+        y, jc = (int(rc[A.key]) if str(rc[A.key]).isdigit() else rc[A.key]), rc['race_id']
         pts, nr = [], 0
         for i in day_races(rc['開催日'], jc):
             turf, n, top = race_top3(i)

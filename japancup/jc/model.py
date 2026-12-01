@@ -110,10 +110,10 @@ NEG = {'前走着差', '近3走G1G2最小着差', 'G1出走なし', '6歳以上'
 # 前走海外は天皇賞・秋では減点固定だったが、JC は外国馬が海外帰りで出るため自由にする(要検証)
 
 
-def load(path, dist_col='芝2200-2600成績', foreign_unknown=True, bias=None):
+def load(path, dist_col='芝2200-2600成績', foreign_unknown=True, bias=None, foreign_tokyo_nan=False):
     d = pd.read_csv(path, encoding='utf-8-sig')
-    d = build(d, dist_col=dist_col, foreign_unknown=foreign_unknown)
-    if bias is not None:  # 年ごとの 前残り度・内外度(data/japancup_bias_1990_2025.csv)
+    d = build(d, dist_col=dist_col, foreign_unknown=foreign_unknown, foreign_tokyo_nan=foreign_tokyo_nan)
+    if bias is not None:  # 年ごとの 前残り度・内外度(data/japancup_bias_1990_2026.csv)
         b = pd.read_csv(bias, encoding='utf-8-sig')[['年', '前残り度', '内外度']]
         d = d.drop(columns=[c for c in ['前残り度', '内外度'] if c in d]).merge(b, on='年', how='left')
     d['着順数値'] = pd.to_numeric(d['着順'].astype(str).str.extract(r'^(\d+)')[0], errors='coerce')
@@ -155,6 +155,13 @@ def predict_pace(d, year, pc):
     return float(pc['a'] + ((t - np.array(pc['mu'])) / np.array(pc['sd'])) @ np.array(pc['b']))
 
 
+def ninki_band(lo, hi, a, b):
+    """人気順位が lo〜hi で同着(同じオッズ)の馬について、人気帯 a〜b に入る割合。同じオッズの馬は人気帯を等分する
+    (2026年 JC で 4.6倍の2頭のうち並び順で一方だけが2番人気扱いになった不備の修正。KNOWLEDGE.md K-11)"""
+    ov = (np.minimum(hi, b) - np.maximum(lo, a) + 1).clip(lower=0)
+    return ov / (hi - lo + 1)
+
+
 def design(d, pm, pace=None):
     """特徴量行列。pace=None なら実際の本番ペース(欠損は pm)、数値ならその想定ペースを全馬に使う"""
     X = pd.DataFrame(index=d.index)
@@ -172,11 +179,12 @@ def design(d, pm, pace=None):
     q = 1 / d['単勝オッズ']
     q = q / q.groupby(d['年']).transform('sum')
     X['log市場確率'] = np.log(q)
-    rk = q.groupby(d['年']).rank(ascending=False, method='first')
-    X['1番人気'] = (rk == 1).astype(float)
-    X['2番人気'] = (rk == 2).astype(float)
-    X['6-9番人気'] = rk.between(6, 9).astype(float)
-    X['10番人気以下'] = (rk >= 10).astype(float)
+    lo = q.groupby(d['年']).rank(ascending=False, method='min')
+    hi = q.groupby(d['年']).rank(ascending=False, method='max')
+    X['1番人気'] = ninki_band(lo, hi, 1, 1)
+    X['2番人気'] = ninki_band(lo, hi, 2, 2)
+    X['6-9番人気'] = ninki_band(lo, hi, 6, 9)
+    X['10番人気以下'] = ninki_band(lo, hi, 10, 99)
     n = d.groupby('年')['馬名'].transform('size')
     posn = (pd.to_numeric(d['馬番'], errors='coerce') - 1) / (n - 1)
     X['枠'] = ((n >= 16).astype(float) * (posn - 0.5)).fillna(0.0)
@@ -407,7 +415,9 @@ def day_score(tab, coef, odds, pace=None, fb=0.0, io=0.0, umaban=None, kfb=0.0, 
     rk = q.rank(ascending=False, method='first')
     n = len(t)
     s = t['基礎値a'] + t['ペース感応度b'] * (pace - coef['平均ペース']) + coef['c_log市場確率'] * np.log(q)
-    s += coef['1番人気'] * (rk == 1) + coef['2番人気'] * (rk == 2) + coef['6-9番人気'] * rk.between(6, 9) + coef['10番人気以下'] * (rk >= 10)
+    lo, hi = q.rank(ascending=False, method='min'), q.rank(ascending=False, method='max')
+    s += (coef['1番人気'] * ninki_band(lo, hi, 1, 1) + coef['2番人気'] * ninki_band(lo, hi, 2, 2)
+          + coef['6-9番人気'] * ninki_band(lo, hi, 6, 9) + coef['10番人気以下'] * ninki_band(lo, hi, 10, 99))
     kcol = '初角率(バイアス用)' if '初角率(バイアス用)' in t else '脚質(過去5走初角率)'
     s += kfb * fb / 2 * (0.5 - t[kcol]) / 0.5
     if umaban is not None:

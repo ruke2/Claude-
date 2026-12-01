@@ -1,9 +1,9 @@
 """JC 当日の 前残り度・内外度 を、JC より前に終わった芝の平地レースから計算する(定義は scripts/fetch_bias.py と同じ)。
 
-python3 scripts/day_bias.py --date 2026-11-29 --jc 202605050812 [--upto 11] [--bias data/japancup_bias_1990_2025.csv]
+python3 scripts/day_bias.py --date 2026-11-29 --jc 202605050812 [--upto 11] [--bias data/japancup_bias_1990_2026.csv]
 
 - レース結果は race.netkeiba.com の結果ページ(当日の速報)から取る。結果が出ていないレースは飛ばす
-- 標準化の平均・標準偏差は data/japancup_bias_1990_2025.csv の 当日4角率・当日馬番率(1990〜2025年)から計算する
+- 標準化の平均・標準偏差は data/japancup_bias_1990_2026.csv の 当日4角率・当日馬番率(1990〜2025年)から計算する
 - 出力の 前残り度・内外度 を score_day.py の --fb・--io に渡す
 """
 import argparse, os, re, sys
@@ -43,7 +43,7 @@ def main():
     ap.add_argument('--date', required=True)
     ap.add_argument('--jc', required=True)
     ap.add_argument('--upto', type=int, help='このレース番号まで使う(既定: JC の1つ前)')
-    ap.add_argument('--bias', default=os.path.join(HERE, '..', 'data', 'japancup_bias_1990_2025.csv'))
+    ap.add_argument('--bias', default=os.path.join(HERE, '..', 'data', 'japancup_bias_1990_2026.csv'))
     ap.add_argument('--cache', default=F.CACHE)
     ap.add_argument('--use-cache', action='store_true', help='過去日の検証用。保存済みのページを使う')
     A = ap.parse_args()

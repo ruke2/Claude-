@@ -10,8 +10,8 @@ from jc.model import JC_CAND, ERA, BIAS, load, design, fit, day_table, day_score
 
 ap = argparse.ArgumentParser()
 ap.add_argument('data'); ap.add_argument('--year', type=int, default=2026)
-ap.add_argument('--from', dest='y0', type=int, default=2006); ap.add_argument('--to', dest='y1', type=int, default=2025)
-ap.add_argument('--bias', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'japancup_bias_1990_2025.csv'));
+ap.add_argument('--from', dest='y0', type=int, default=2006); ap.add_argument('--to', dest='y1', type=int, default=2026)
+ap.add_argument('--bias', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'japancup_bias_1990_2026.csv'));
 ap.add_argument('--blocks', default='当日バイアス', help='FEATS に足すブロック(カンマ区切り): JC追加,時代×市場,当日バイアス。空文字で基本のみ');
 ap.add_argument('--lam', type=float, default=30.0); ap.add_argument('--dist', default='芝2200-2600成績'); ap.add_argument('--outdir', default='out')
 A = ap.parse_args()

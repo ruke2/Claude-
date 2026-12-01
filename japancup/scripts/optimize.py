@@ -1,6 +1,6 @@
 """JC の過去レースで 学習開始年・λ・符号制約・特徴量の組み合わせ を最適化する(README 6.3)。
 
-python3 scripts/optimize.py data/japancup_1990_2026_data.csv --bias data/japancup_bias_1990_2025.csv \
+python3 scripts/optimize.py data/japancup_1990_2026_data.csv --bias data/japancup_bias_1990_2026.csv \
     --eval-from 2006 --eval-to 2025 --out out/opt.json [--holdout-from 2021]
 
 基準: 評価年の1年除外検証の PL負対数尤度(上位3着の順位の当てはまり。小さいほど良い)。

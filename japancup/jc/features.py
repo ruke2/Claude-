@@ -40,7 +40,7 @@ def margin(d, p):
     return g.clip(upper=3.0)
 
 
-def build(d, dist_col='芝2200-2600成績', overwrite=False, foreign_unknown=True):
+def build(d, dist_col='芝2200-2600成績', overwrite=False, foreign_unknown=True, foreign_tokyo_nan=False):
     d = add_record_columns(d.copy(), dist_col)
     f = {}
     rate = lambda a, b: np.where(d[b] > 0, d[a] / d[b].where(d[b] > 0, 1), 0.0)
@@ -91,6 +91,10 @@ def build(d, dist_col='芝2200-2600成績', overwrite=False, foreign_unknown=Tru
                     f[k] = pd.Series(f[k], index=d.index).astype(float).mask(unk)
             f['前走海外'] = pd.Series(f['前走海外'], index=d.index).mask(unk, 1.0)
             f['前走東京'] = pd.Series(f['前走東京'], index=d.index).mask(unk, 0.0)
+    if foreign_tokyo_nan:
+        # 東京芝を走ったことのない外国馬は、東京芝3着内率を 0 ではなく欠損にする(学習年の平均で補う。KNOWLEDGE.md K-12)
+        nt = (pd.to_numeric(d['外国馬'], errors='coerce') == 1) & ~(d['東京芝成績_出走'] > 0)
+        f['東京芝3着内率'] = pd.Series(f['東京芝3着内率'], index=d.index).astype(float).mask(nt)
     for k, v in f.items():
         col = '特徴_' + k
         if overwrite or col not in d or d[col].isna().all():
