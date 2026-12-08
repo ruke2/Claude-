@@ -1,7 +1,7 @@
 # 阪神ジュベナイルフィリーズ 2026
 
 - 2026年12月13日(日) 5回阪神4日 11R 芝1600m(外回り) G1、2歳牝馬。race_id 202609050411(根拠は config.json)。発走時刻は出馬表で確認する。
-- 担当: レース別チャット「阪神JF 2026」(ブランチ claude/race-hanshinjf_2026)。
+- 担当: レース別チャット「阪神JF 2026」(セッション session_01MC3bAHXxNZsjhwAXYbDN5m、ブランチ claude/race-hanshinjf_2026)。
 - 統括室(報告先): session_01MC3bAGnSyLS8HN3R2xJ3M2(ブランチ claude/hq)。
 
 ## 前提(チャンピオンズC 2026 の教訓)
