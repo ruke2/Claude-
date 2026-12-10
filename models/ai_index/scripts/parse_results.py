@@ -76,7 +76,8 @@ def parse_odds(p):
         n = tr.select_one('td.num')
         if n and t(n).isdigit():
             fk = tr.select_one('td.odds_fuku')
-            od[int(t(n))] = (t(tr.select_one('td.odds_tan')), t(fk) if fk else '', t(tr.select_one('td.horse')))
+            mn, mx = (fk.select_one('span.min'), fk.select_one('span.max')) if fk else (None, None)
+            od[int(t(n))] = (t(tr.select_one('td.odds_tan')), f'{t(mn)}-{t(mx)}' if mn else '', t(tr.select_one('td.horse')))
     return od
 
 

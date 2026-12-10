@@ -5,11 +5,13 @@ import sys, os, csv, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import jra_get as j
 
-args = [a for a in sys.argv[1:] if not a.startswith('--')]
+av = sys.argv[1:]
 odds_years = set()
-if '--odds' in sys.argv:
-    odds_years = set(map(int, sys.argv[sys.argv.index('--odds') + 1].split(',')))
-    args = [a for a in args if a != sys.argv[sys.argv.index('--odds') + 1]]
+if '--odds' in av:
+    i = av.index('--odds')
+    odds_years = set(map(int, av[i + 1].split(',')))
+    av = av[:i] + av[i + 2:]
+args = av
 for y in map(int, args):
     rows = list(csv.DictReader(open(j.R + f'data/race_index_{y}.csv', encoding='utf-8-sig')))
     n = 0
