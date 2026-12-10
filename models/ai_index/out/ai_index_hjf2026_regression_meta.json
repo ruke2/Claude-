@@ -1,0 +1,9 @@
+{
+ "version": "regression",
+ "model": "regression",
+ "rounds": 249,
+ "a": 3.2278194472209654,
+ "sigma": 0.35354899343553775,
+ "train_rows": 59506,
+ "train_max_date": "2026-12-06 00:00:00"
+}
