@@ -7,7 +7,7 @@
   - 学習はレース単位ではなく、重賞全体などの大きなデータで行う。
 - 出力: 出走各馬の AI 指数、AI 順位、AI 勝率・3着内率、期待値。人気順とは別の並びになる。
 - 評価: 人気だけの予想との比較に加え、同じオッズ帯の中での識別力(調査部 案B)と、データ漏れの点検(案D)を行う。回収率は保証しない。
-- 担当: AIモデル部チャット(ブランチ claude/model-ai-index)。報告先は統括室 session_01MC3bAGnSyLS8HN3R2xJ3M2。
+- 担当: AIモデル部チャット(セッション session_01MC3bAJs9ZM92sa2zYMwY7V、ブランチ claude/model-ai-index)。報告先は統括室 session_01MC3bAGnSyLS8HN3R2xJ3M2。
 
 ## 状況
 (AIモデル部チャットが更新する)
