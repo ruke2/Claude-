@@ -209,7 +209,7 @@ if __name__ == '__main__':
         choice[obj] = tune(obj, FEATS); choice[obj]['obj'] = obj
         print(obj, choice[obj], flush=True)
     best = max(['lambdarank', 'regression'], key=lambda k: choice[k]['Spearman_2022'])
-    if f['has_ped'].sum() > 0:
+    if f['has_ped'].sum() > 0 and '--noped' not in sys.argv:  # 血統の取得が途中のときは --noped で血統あり版を作らない
         choice[best + '+ped'] = tune(best, FEATS + FEATS_PED); choice[best + '+ped']['obj'] = best
         print(best + '+ped', choice[best + '+ped'], flush=True)
         chosen = max([best, best + '+ped'], key=lambda k: choice[k]['Spearman_2022'])

@@ -23,7 +23,7 @@ for D, keys in dates.groupby(dates).groups.items():
     keep_scr = tgt['着順'].astype(str).str.contains('取消|除外')
     for c in RESULT_COLS:
         if c in tgt.columns:
-            tgt[c] = tgt[c].where(keep_scr if c == '着順' else False, np.nan)
+            tgt[c] = tgt[c].where(keep_scr, np.nan) if c == '着順' else np.nan
     tgt.loc[~keep_scr, '着順'] = ''
     trunc = pd.concat([runs[runs['d'] < D], tgt]).drop(columns='d')
     fb = build(trunc)
@@ -41,5 +41,5 @@ for D, keys in dates.groupby(dates).groups.items():
 r = pd.DataFrame(rows)
 r.to_csv(R + 'out/leak_check.csv', index=False, encoding='utf-8-sig')
 s = r.groupby('feature')['mismatch'].sum()
-print('races', len(pick), 'rows', r.drop_duplicates('date')['rows'].sum() if False else None, 'total mismatches', int(s.sum()))
+print('races', len(pick), 'rows', int(r.drop_duplicates('date')['rows'].sum()), 'total mismatches', int(s.sum()))
 print(s[s > 0])
