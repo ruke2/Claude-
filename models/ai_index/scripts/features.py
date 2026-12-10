@@ -83,8 +83,39 @@ def person_rate(d, col):
     return m['rate'].values, m['cn'].values
 
 
-def build(runs):
+def cum_stat(d, keys, val, k=30):
+    """keys ごとの、その日より前の val の平均(全体平均へ縮小 k)と件数。キーが欠損の行は欠損。"""
+    x = d[keys + ['date', val]].copy()
+    ok = x[keys].notna().all(axis=1) & x[val].notna()
+    daily = x[ok].groupby(keys + ['date'])[val].agg(['size', 'sum']).reset_index().sort_values(keys + ['date'])
+    gk = daily.groupby(keys)
+    daily['cn'] = gk['size'].cumsum() - daily['size']
+    daily['cs'] = gk['sum'].cumsum() - daily['sum']
+    gd = x[ok].groupby('date')[val].agg(['size', 'sum']).sort_index()
+    gm = ((gd['sum'].cumsum() - gd['sum']) / (gd['size'].cumsum() - gd['size']).replace(0, np.nan))
+    daily['m'] = daily['date'].map(gm)
+    daily['rate'] = (daily['cs'] + k * daily['m']) / (daily['cn'] + k)
+    daily.loc[daily['cn'] == 0, 'rate'] = np.nan
+    m = x[keys + ['date']].merge(daily[keys + ['date', 'rate', 'cn']], on=keys + ['date'], how='left')
+    m.loc[~x[keys].notna().all(axis=1).values, ['rate', 'cn']] = np.nan
+    return m['rate'].values, m['cn'].values
+
+
+def load_ped():
+    p = R + 'data/pedigree.csv'
+    if not os.path.exists(p):
+        return None
+    pe = pd.read_csv(p, dtype={'horse_id': str}).drop_duplicates('horse_id')
+    pe['父'] = pe['父'].replace('', np.nan); pe['母父'] = pe['母父'].replace('', np.nan)
+    return pe[['horse_id', '父', '母父']]
+
+
+def build(runs, ped=None):
     d = per_run(runs).sort_values(['horse_id', 'date', 'race_key']).reset_index(drop=True)
+    if ped is not None:
+        d = d.merge(ped, on='horse_id', how='left')
+    else:
+        d['父'] = np.nan; d['母父'] = np.nan
     f = pd.DataFrame({'race_key': d['race_key'], 'horse_id': d['horse_id'], '馬番': d['馬番'], 'date': d['date'], 'season': d['season']})
     # 当日に分かる条件
     f['turf'] = (d['芝ダ'] == '芝').astype(int)
@@ -137,6 +168,13 @@ def build(runs):
         f[c] = v
     f['jk_rate'], f['jk_n'] = person_rate(d, '騎手ID')
     f['tr_rate'], f['tr_n'] = person_rate(d, '調教師ID')
+    # 血統(README 2.9): 父・母父の産駒の、その日より前の走の集計(血統を取得できた馬の走だけ)
+    for col, pf in [('父', 'sire'), ('母父', 'bms')]:
+        f[pf + '_top3'], f[pf + '_n'] = cum_stat(d, [col], 'top3')
+        f[pf + '_turf_top3'], _ = cum_stat(d, [col, '芝ダ'], 'top3')
+        f[pf + '_finpct'], _ = cum_stat(d, [col], 'finpct')
+        f[pf + '_tdiff'], _ = cum_stat(d, [col], 'tdiff')
+    f['has_ped'] = d['父'].notna().astype(int)
     # レース内の相対値
     for c in ['best_fig', 'l_fig', 'l_tdiff', 'top3rate', 'jk_rate']:
         gr = f.groupby('race_key')[c]
@@ -144,6 +182,7 @@ def build(runs):
         f[c + '_rk'] = gr.rank(pct=True)
     # 目的変数・評価用(特徴量ではない)
     f['y_top3'] = d['top3']; f['fin'] = d['fin']; f['win'] = d['win']
+    f['y_reg'] = -d['tdiff'] / (d['距離'] / 1000)  # S2 の目的変数(README 2.9)
     f['class'] = d['クラス']; f['turf_s'] = d['芝ダ']; f['race_name'] = d['レース名']
     for c in ['単勝オッズ', '複勝オッズ', '単勝払戻', '複勝払戻', '人気', '馬名']:
         f[c] = d[c].values
@@ -156,11 +195,12 @@ FEATS = ['turf', 'dist', 'place', 'baba', 'clv', 'n', 'umapos', 'kinryo', 'femal
          'best_tdiff', 'best_agpct', 'best_fin', 'best_fig', 'best_clv_top3',
          'n_sameturf', 'r_sameturf', 'n_distband', 'r_distband', 'n_sameplace', 'r_samedir',
          'jk_rate', 'jk_n', 'tr_rate', 'tr_n'] + [c + s for c in ['best_fig', 'l_fig', 'l_tdiff', 'top3rate', 'jk_rate'] for s in ['_z', '_rk']]
+FEATS_PED = [p + s for p in ['sire', 'bms'] for s in ['_top3', '_n', '_turf_top3', '_finpct', '_tdiff']]
 
 if __name__ == '__main__':
     import time
     t0 = time.time()
-    f = build(load_runs())
+    f = build(load_runs(), load_ped())
     f.to_csv(R + 'data/features.csv', index=False, encoding='utf-8-sig')
     print(f.shape, round(time.time() - t0, 1), 's')
     print(f.groupby('season').race_key.nunique().to_dict())

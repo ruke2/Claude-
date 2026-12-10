@@ -35,7 +35,7 @@ def parse_rows(s):
         m = re.match(r'(\d+)\s*\(([+-]?\d+|初出走|前計不)\)', hw)
         wk = tr.select_one('td.waku img')
         rows.append({'着順': t(pl), '枠': int(re.search(r'枠(\d)', wk['alt']).group(1)) if wk else None,
-                     '馬番': int(t(tr.select_one('td.num'))), '馬名': t(a) if a else t(tr.select_one('td.horse')), 'horse_id': hid,
+                     '馬番': int(t(tr.select_one('td.num'))), '馬名': t(a) if a else t(tr.select_one('td.horse')), 'horse_id': hid, '馬href': a['href'] if a and a.get('href') else '',
                      '馬記号': '|'.join(i['alt'] for i in tr.select('td.horse span.horse_icon img')),
                      '性齢': t(tr.select_one('td.age')), '斤量': t(tr.select_one('td.weight')),
                      '騎手': t(tr.select_one('td.jockey')), '騎手ID': jid.group(1) if jid else '',

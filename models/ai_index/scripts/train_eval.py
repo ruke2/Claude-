@@ -8,7 +8,7 @@ import pandas as pd
 import lightgbm as lgb
 from sklearn.metrics import roc_auc_score
 from scipy.stats import spearmanr
-from features import FEATS, R
+from features import FEATS, FEATS_PED, R
 from common import softmax_by_race, harville_top3, pl_top3_nll, fit_temperature, fit_combo, logloss
 
 OUT = R + 'out/'
@@ -29,26 +29,43 @@ def load():
     return f.sort_values(['date', 'race_key', '馬番']).reset_index(drop=True)
 
 
-def train(df, obj, rounds=None, valid=None):
+def train(df, obj, rounds=None, valid=None, feats=FEATS):
     p = dict(PARAMS)
-    X = df[FEATS]
-    if obj == 'binary':
-        p.update(objective='binary', metric='binary_logloss')
-        ds = lgb.Dataset(X, df['y_top3'], categorical_feature=['place'])
-        vs = lgb.Dataset(valid[FEATS], valid['y_top3'], reference=ds) if valid is not None else None
+    X = df[feats]
+    if obj in ('binary', 'regression'):
+        lab = 'y_top3' if obj == 'binary' else 'y_reg'
+        p.update(objective=obj, metric='binary_logloss' if obj == 'binary' else 'l2')
+        ds = lgb.Dataset(X, df[lab], categorical_feature=['place'])
+        vs = lgb.Dataset(valid[feats], valid[lab], reference=ds) if valid is not None else None
     else:
         p.update(objective='lambdarank', metric='ndcg', ndcg_eval_at=[3], label_gain=[0, 1, 3, 7])
         ds = lgb.Dataset(X, df['rel'], group=df.groupby('race_key', sort=False).size().values, categorical_feature=['place'])
-        vs = lgb.Dataset(valid[FEATS], valid['rel'], group=valid.groupby('race_key', sort=False).size().values, reference=ds) if valid is not None else None
+        vs = lgb.Dataset(valid[feats], valid['rel'], group=valid.groupby('race_key', sort=False).size().values, reference=ds) if valid is not None else None
     if valid is not None:
         m = lgb.train(p, ds, 2000, valid_sets=[vs], callbacks=[lgb.early_stopping(100, verbose=False)])
         return m, m.best_iteration
     return lgb.train(p, ds, rounds), rounds
 
 
-def score(m, df, obj):
-    s = m.predict(df[FEATS], raw_score=True)
-    return s  # binary は logit、lambdarank は生のスコア
+def score(m, df, feats=FEATS):
+    return m.predict(df[feats], raw_score=True)  # binary は logit、lambdarank は生のスコア、regression は予測値
+
+
+def rank_metrics(d, col):
+    """スコア(大きいほど良い)と着順の一致。README 2.9 の主指標。"""
+    sp, nd, w1, t1, f1, t3 = [], [], [], [], [], []
+    ideal = 7 + 3 / np.log2(3) + 1 / 2
+    for _, g in d.groupby('race_key', sort=False):
+        fin = g['fin'].fillna(len(g)).values  # 中止は最下位扱い
+        sc = g[col].values
+        if len(g) > 2:
+            sp.append(spearmanr(sc, -fin).statistic)
+        o = np.argsort(-sc, kind='stable')
+        gain = np.where(fin[o] == 1, 7, np.where(fin[o] == 2, 3, np.where(fin[o] == 3, 1, 0)))
+        nd.append((gain[:3] / np.log2(np.arange(2, 5))).sum() / ideal)
+        w1.append(fin[o[0]] == 1); t1.append(fin[o[0]] <= 3); f1.append(fin[o[0]]); t3.append((fin[o[:3]] <= 3).sum())
+    return {'Spearman': np.nanmean(sp), 'NDCG@3': np.mean(nd), '1位の勝率': np.mean(w1), '1位の3着内率': np.mean(t1),
+            '1位の平均着順': np.mean(f1), '上位3頭の3着内数': np.mean(t3)}
 
 
 def market(df):
@@ -131,7 +148,7 @@ def evaluate(d, label, rng, with_boot=True):
         res[f'勝率LL_{nm}'] = logloss(d['win'].values, d[f'p_{k}'].values).sum()
     sp = [spearmanr(g['p_ai'], -g['odds']).statistic for _, g in d.groupby('race_key') if len(g) > 2]
     res['Spearman_AI対人気'] = np.nanmean(sp)
-    t, pa, pdf, pam = band_stats(d, 'q_ai')
+    t, pa, pdf, pam = band_stats(d, 's')
     res['帯内AUC'] = pa; res['帯内 上位−下位'] = pdf; res['帯内AUC_市場'] = pam
     if with_boot:
         bs_auc, bs_diff, bs_ll = [], [], []
@@ -140,7 +157,7 @@ def evaluate(d, label, rng, with_boot=True):
         for _ in range(B):
             i = race_boot_idx(rk, rng)
             dd = d.iloc[i]
-            _, a, df_, _ = band_stats(dd, 'q_ai')
+            _, a, df_, _ = band_stats(dd, 's')
             bs_auc.append(a); bs_diff.append(df_)
             bs_ll.append(ll_cb[i].sum() - ll_mo[i].sum())
         res['帯内AUC_95下'] = np.percentile(bs_auc, 2.5); res['帯内AUC_95上'] = np.percentile(bs_auc, 97.5)
@@ -168,52 +185,67 @@ if __name__ == '__main__':
     has_odds = f.groupby('race_key')['odds'].transform(lambda x: x.notna().all())
     tr1, va = f[f['season'] <= 2021], f[f['season'] == 2022]
     tr2, te = f[f['season'] <= 2022], f[f['season'].between(2023, 2025)]
-    print('rows', len(tr1), len(va), len(tr2), len(te), 'seasons', sorted(f['season'].unique()))
-    choice = {}
-    for obj in ['binary', 'lambdarank']:
-        m1, it = train(tr1, obj, valid=va)
-        s_va = score(m1, va, obj)
-        a = fit_temperature(s_va, va['race_key'].values, va['fin'].values)
-        p = softmax_by_race(a * s_va, va['race_key'].values); q = harville_top3(p, va['race_key'].values)
-        ll = logloss(va['y_top3'].values, q).sum()
-        cen = pd.Series(a * s_va).groupby(va['race_key'].values).transform(lambda x: x - x.mean())
-        # 結合の係数(2022年、オッズのあるレース)
+    print('rows', len(tr1), len(va), len(tr2), len(te), 'seasons', sorted(f['season'].unique()), 'ped rows', int(f['has_ped'].sum()))
+
+    def tune(obj, feats):
+        m1, it = train(tr1, obj, valid=va, feats=feats)
+        s_va = score(m1, va, feats)
+        rkv = va['race_key'].values
+        a = fit_temperature(s_va, rkv, va['fin'].values)
+        p = softmax_by_race(a * s_va, rkv); q = harville_top3(p, rkv)
+        x = va.assign(s=s_va)
+        rm = rank_metrics(x, 's')
         vo = va[has_odds.loc[va.index].values]
-        so = score(m1, vo, obj)
-        po = softmax_by_race(a * so, vo['race_key'].values)
+        po = softmax_by_race(a * score(m1, vo, feats), vo['race_key'].values)
         pm = market(vo)
         ab = fit_combo(np.log(po), np.log(pm), vo['race_key'].values, vo['fin'].values, True)
         b0 = fit_combo(None, np.log(pm), vo['race_key'].values, vo['fin'].values, False)
-        choice[obj] = {'best_iter': int(it), 'a': float(a), 'sigma': float(cen.std()), 'LL3_2022': float(ll),
-                       'alpha': float(ab[0]), 'beta': float(ab[1]), 'beta_only': float(b0[0]),
-                       'PL_2022_AI': float(pl_top3_nll(p, va['race_key'].values, va['fin'].values))}
+        return {'best_iter': int(it), 'a': float(a), 'sigma': float(pd.Series(s_va).groupby(rkv).transform(lambda z: z - z.mean()).std()),
+                'Spearman_2022': float(rm['Spearman']), 'NDCG3_2022': float(rm['NDCG@3']), 'LL3_2022': float(logloss(va['y_top3'].values, q).sum()),
+                'alpha': float(ab[0]), 'beta': float(ab[1]), 'beta_only': float(b0[0]), 'feats': 'ped' if feats != FEATS else 'base'}
+
+    choice = {}
+    for obj in ['lambdarank', 'regression', 'binary']:
+        choice[obj] = tune(obj, FEATS); choice[obj]['obj'] = obj
         print(obj, choice[obj], flush=True)
-    best = min(choice, key=lambda k: choice[k]['LL3_2022'])
-    choice['chosen'] = best
+    best = max(['lambdarank', 'regression'], key=lambda k: choice[k]['Spearman_2022'])
+    if f['has_ped'].sum() > 0:
+        choice[best + '+ped'] = tune(best, FEATS + FEATS_PED); choice[best + '+ped']['obj'] = best
+        print(best + '+ped', choice[best + '+ped'], flush=True)
+        chosen = max([best, best + '+ped'], key=lambda k: choice[k]['Spearman_2022'])
+    else:
+        chosen = best
+    choice['chosen_noped'] = best
+    choice['chosen'] = chosen
     json.dump(choice, open(OUT + 'model_choice.json', 'w'), ensure_ascii=False, indent=1)
     rng = np.random.default_rng(0)
-    summ, bands, rois, preds = [], [], [], []
-    for obj in ['binary', 'lambdarank']:
-        c = choice[obj]
-        m2, _ = train(tr2, obj, rounds=c['best_iter'])
-        te_o = te[has_odds.loc[te.index].values]
-        d = add_probs(te_o, score(m2, te_o, obj), c['a'], (c['alpha'], c['beta']), (c['beta_only'],))
-        d['AI指数'] = (50 + 10 * (d['s'] * c['a'] - pd.Series(d['s'] * c['a']).groupby(d['race_key'].values).transform('mean').values) / c['sigma']).clip(0, 100)
-        d['model'] = obj
+    summ, bands, rois, preds, ranks = [], [], [], [], []
+    variants = [k for k in choice if k not in ('chosen', 'chosen_noped')]
+    te_o = te[has_odds.loc[te.index].values]
+    for v in variants:
+        c = choice[v]; feats = FEATS + FEATS_PED if c['feats'] == 'ped' else FEATS
+        m2, _ = train(tr2, c['obj'], rounds=c['best_iter'], feats=feats)
+        d = add_probs(te_o, score(m2, te_o, feats), c['a'], (c['alpha'], c['beta']), (c['beta_only'],))
+        d['AI指数'] = (50 + 10 * (d['s'] - pd.Series(d['s']).groupby(d['race_key'].values).transform('mean').values) / c['sigma']).clip(0, 100)
+        d['model'] = v
         preds.append(d)
-        imp = pd.DataFrame({'feature': FEATS, 'gain': m2.feature_importance('gain')}).sort_values('gain', ascending=False)
-        imp.to_csv(OUT + f'importance_{obj}.csv', index=False, encoding='utf-8-sig')
+        pd.DataFrame({'feature': feats, 'gain': m2.feature_importance('gain')}).sort_values('gain', ascending=False).to_csv(
+            OUT + f'importance_{v}.csv', index=False, encoding='utf-8-sig')
         subsets = {'芝(主)': d[d['turf'] == 1], '全体(芝+ダ)': d, '芝 OP・重賞': d[(d['turf'] == 1) & (d['clv'] >= 3)]}
         for lab, x in subsets.items():
-            r, t = evaluate(x, lab, rng, with_boot=(lab == '芝(主)' and obj == best) or (lab == '芝(主)'))
-            r['model'] = obj; summ.append(r)
-            t['対象'] = lab; t['model'] = obj; bands.append(t)
+            rm = rank_metrics(x, 's'); rm.update({'model': v, '対象': lab, 'レース数': x['race_key'].nunique()}); ranks.append(rm)
+            if v == variants[0]:
+                pm_ = rank_metrics(x.assign(pop=-x['odds']), 'pop'); pm_.update({'model': '人気順', '対象': lab, 'レース数': x['race_key'].nunique()}); ranks.append(pm_)
+            r, t = evaluate(x, lab, rng, with_boot=(lab == '芝(主)' and v in (chosen, best)))
+            r['model'] = v; summ.append(r)
+            t['対象'] = lab; t['model'] = v; bands.append(t)
             if lab == '芝(主)':
-                rt = roi_table(x, rng); rt['model'] = obj; rt['対象'] = lab; rois.append(rt)
-        print(obj, 'done', flush=True)
+                rt = roi_table(x, rng); rt['model'] = v; rt['対象'] = lab; rois.append(rt)
+        print(v, 'done', flush=True)
+    pd.DataFrame(ranks).to_csv(OUT + 'eval_rank.csv', index=False, encoding='utf-8-sig')
     pd.DataFrame(summ).to_csv(OUT + 'eval_summary.csv', index=False, encoding='utf-8-sig')
     pd.concat(bands).to_csv(OUT + 'eval_bands.csv', index=False, encoding='utf-8-sig')
     pd.concat(rois).to_csv(OUT + 'eval_roi.csv', index=False, encoding='utf-8-sig')
     keep = ['race_key', 'date', 'race_name', 'class', 'turf', 'dist', '馬番', '馬名', 'fin', 'y_top3', 'odds', '人気', 's', 'p_ai', 'q_ai', 'p_mk', 'q_mk', 'p_cb', 'q_cb', 'AI指数', 'model']
     pd.concat(preds)[keep].to_csv(OUT + 'pred_test.csv', index=False, encoding='utf-8-sig')
-    print('chosen', best)
+    print('chosen', chosen)
