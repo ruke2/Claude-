@@ -1,0 +1,16 @@
+{
+  "url": "https://claude.ai/artifact/WZq7oFYuadVK5agPhsqZ45",
+  "type": "Data(Dashboard)",
+  "assets": {
+    "races": "/_blob/62fea018e186e00a6c38a08f49f648c9",
+    "picks": "/_blob/0f2a9b9989ef067657c28c3db31a35b3",
+    "history_races": "/_blob/329d496eeea050d5f7a9577c7bbc4418",
+    "history_runners": "/_blob/86c3b6a371b1f73d1e69a419b0b77c67",
+    "backtest": "/_blob/14a77a64cf1dc8dc6a78279e461d95a5",
+    "live_eval": "/_blob/a07162c4e8639f11a1734560375b14af",
+    "bets": "/_blob/e5c80b9a6fe3bdb7e66b33ab7bf4e9c4",
+    "notes": "/_blob/1e8eac8cfd7133f626b002e499662c36",
+    "sources": "/_blob/eba4efe12086f7aac2f20bf079e7b396",
+    "checks": "/_blob/c1d4f393489341bdb91716e8ab7aa8c2"
+  }
+}

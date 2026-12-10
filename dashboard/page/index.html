@@ -1,0 +1,553 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.kd{font-family:var(--font-anthropic-sans);color:var(--color-fg)}
+.kd *{box-sizing:border-box;min-width:0}
+.kd h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.01em;margin:0 0 8px}
+.kd h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0 0 6px}
+.kd h3{font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium);margin:0 0 6px}
+.kd .lead{font-size:var(--cds-font-size-body);color:var(--color-fg-muted);margin:0 0 4px;max-width:70ch}
+.kd .muted{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.kd section{margin-top:28px}
+.kd .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--cds-gap-md);margin-top:14px}
+.kd .card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.kd .card:hover{border-color:var(--color-fg-muted)}
+.kd .card[aria-pressed=true]{outline:2px solid var(--color-fg);outline-offset:-2px}
+.kd .card .nm{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium)}
+.kd .tags{display:flex;flex-wrap:wrap;gap:6px}
+.kd .tag{font-size:var(--cds-font-size-caption);border:1px solid var(--color-border-line);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.kd .tag.ok{border-color:var(--color-ok);color:var(--color-ok)}
+.kd .tag.warn{border-color:var(--color-warn);color:var(--color-warn)}
+.kd .tag.bad{border-color:var(--color-bad);color:var(--color-bad)}
+.kd .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:var(--cds-gap-md);margin:14px 0}
+.kd .fig{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-md)}
+.kd .fig b{display:block;font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kd .fig b.txt{font-family:var(--font-anthropic-sans);font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium)}
+.kd .quote{border-left:3px solid var(--color-warn);background:var(--color-panel);padding:10px 14px;margin:10px 0;white-space:pre-wrap;font-size:var(--cds-font-size-body);border-radius:0 var(--cds-radius) var(--cds-radius) 0}
+.kd .quote.info{border-left-color:var(--color-border-line)}
+.kd .quote cite{display:block;font-style:normal;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin-top:6px}
+.kd .scroll{overflow-x:auto}
+.kd table{border-collapse:collapse;width:100%;font-size:var(--cds-font-size-caption);font-variant-numeric:tabular-nums}
+.kd th,.kd td{padding:5px 8px;border-bottom:1px solid var(--color-border-line);text-align:left;vertical-align:top}
+.kd th{color:var(--color-fg-muted);font-weight:var(--cds-font-weight-medium);white-space:nowrap}
+.kd td.n,.kd th.n{text-align:right;white-space:nowrap}
+.kd tr.top3 td{font-weight:var(--cds-font-weight-medium)}
+.kd .chart{position:relative;min-height:300px}
+.kd .chart.short{min-height:220px}
+.kd .tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:var(--cds-radius);padding:6px 9px;font-size:var(--cds-font-size-caption);white-space:nowrap;z-index:2}
+.kd svg text{font-size:12px;fill:var(--cds-text-secondary)}
+.kd .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:var(--cds-gap-lg)}
+.kd .bars{display:grid;grid-template-columns:auto minmax(0,1fr) 4.5em minmax(0,1fr) 4.5em;gap:4px 8px;align-items:center;font-size:var(--cds-font-size-caption);font-variant-numeric:tabular-nums}
+.kd .bar{height:12px;border-radius:2px}
+.kd details{margin:8px 0}
+.kd details summary{cursor:pointer;font-weight:var(--cds-font-weight-medium)}
+.kd .note{border-bottom:1px solid var(--color-border-line);padding:8px 0;white-space:pre-wrap;font-size:var(--cds-font-size-caption)}
+.kd .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin:4px 0}
+.kd .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+</style>
+
+<div class="kd">
+  <header id="top">
+    <h1>競馬予想ダッシュボード</h1>
+    <p class="lead" data-draw="summary">—</p>
+    <p class="muted">数値はリポジトリのデータを dashboard/build.py で集約したもの。出典(ファイル・ブランチ・コミット)はページ末尾と各データの Sources にある。回収率や的中を保証するものではない。</p>
+  </header>
+
+  <section id="race-list">
+    <h2>レース一覧</h2>
+    <p class="muted">カードを押すと、下にそのレースの画面を表示する。</p>
+    <div class="cards" data-draw="race-cards" data-source="races"></div>
+  </section>
+
+  <section id="fav-overview">
+    <h2>歴代の1番人気の成績(レース別)</h2>
+    <p class="muted">各レースの過去の結果データ全年。勝率・3着内率は1番人気の馬(同じオッズで1番人気が複数の年は全頭)を数えたもの。</p>
+    <div class="scroll"><table data-source="fav_stats" data-row-key="race_key">
+      <thead><tr><th data-field="レース名">レース</th><th data-field="期間">期間</th><th class="n" data-field="年数">年数</th><th class="n" data-field="1番人気の勝率%">1番人気の勝率%</th><th class="n" data-field="1番人気の3着内率%">3着内率%</th><th class="n" data-field="1着の人気の中央値">1着の人気(中央値)</th><th class="n" data-field="9番人気以下の勝ち">9番人気以下の勝ち</th></tr></thead>
+      <tbody data-draw="fav-body"></tbody>
+    </table></div>
+  </section>
+
+  <section id="race">
+    <h2 data-draw="race-title">—</h2>
+    <p class="muted" data-draw="race-sub">—</p>
+    <div class="figs">
+      <div class="fig"><span class="muted">今年の予想</span><b class="txt" data-draw="fig-pred">—</b></div>
+      <div class="fig"><span class="muted">モデルの扱い</span><b class="txt" data-draw="fig-model">—</b></div>
+      <div class="fig"><span class="muted">検証での PL(モデル−人気だけ)</span><b data-draw="fig-pl" data-source="bt_totals" data-field="PL差合計" data-row="0">—</b><span class="muted" data-draw="fig-pl-sub">—</span></div>
+      <div class="fig"><span class="muted">歴代の結果</span><b class="txt" data-draw="fig-years">—</b></div>
+    </div>
+    <div data-draw="decision"></div>
+
+    <section id="picks">
+      <h2>今年の予想と結果</h2>
+      <p class="muted">3着内スコア = モデルの3着内確率(%、全馬合計300)。人気だけ = 単勝オッズから求めた市場確率(Harville 式)。モデル/人気 が1より大きい馬はモデルが人気より高く見ている。</p>
+      <div data-draw="picks-note"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--cds-chart-muted)"></i>人気だけの3着内%</span><span><i class="sw" data-draw="sw0"></i>モデルの3着内スコア</span><span>太字・ラベル = 実際の1〜3着</span></div>
+      <div class="chart" data-draw="picks-chart" data-source="picks"></div>
+      <div class="scroll"><table data-source="picks" data-row-key="race_key,馬名">
+        <thead><tr><th data-field="印">印</th><th class="n" data-field="モデル順位">順位</th><th class="n" data-field="馬番">馬番</th><th data-field="馬名">馬名</th><th class="n" data-field="人気">人気</th><th class="n" data-field="単勝オッズ">単勝</th><th class="n" data-field="3着内スコア">3着内スコア</th><th class="n" data-field="推定勝率%">推定勝率%</th><th class="n" data-field="人気だけ3着内%">人気だけ3着内%</th><th class="n" data-field="モデル/人気">モデル/人気</th><th class="n" data-field="着順">着順</th><th class="n" data-field="確定単勝">確定単勝</th></tr></thead>
+        <tbody data-draw="picks-body"></tbody>
+      </table></div>
+    </section>
+
+    <section id="live-eval">
+      <h2>今年の事後評価</h2>
+      <p class="muted">PL = 上位3着の順序の負対数尤度、3着内LL = 3着内の対数損失(頭数平均)。どちらも小さいほど当てはまりが良い。1レースの値で、モデルの良し悪しは判断できない。</p>
+      <div class="scroll"><table data-source="live_eval" data-row-key="race_key,オッズ,予想">
+        <thead><tr><th data-field="オッズ">オッズ</th><th data-field="予想">予想</th><th class="n" data-field="PL">PL</th><th class="n" data-field="3着内LL">3着内LL</th><th class="n" data-field="1着の推定勝率%">1着の推定勝率%</th><th data-field="1〜3着の3着内順位">1〜3着の順位</th></tr></thead>
+        <tbody data-draw="eval-body"></tbody>
+      </table></div>
+      <p class="muted" data-draw="eval-empty"></p>
+    </section>
+
+    <section id="bets">
+      <h2>買い目案と収支</h2>
+      <p class="muted">馬券は購入していない。配分案を確定の払戻に当てた値。</p>
+      <p data-draw="bet-total"></p>
+      <div class="scroll"><table data-source="bets" data-row-key="race_key,案">
+        <thead><tr><th data-field="案">案</th><th data-field="区分">区分</th><th data-field="内容">内容</th><th class="n" data-field="投資">投資(円)</th><th class="n" data-field="払戻">払戻(円)</th><th class="n" data-field="収支">収支(円)</th></tr></thead>
+        <tbody data-draw="bet-body"></tbody>
+      </table></div>
+      <p class="muted" data-draw="bet-empty"></p>
+    </section>
+
+    <section id="history">
+      <h2>歴代の結果</h2>
+      <div class="two">
+        <div>
+          <h3>1〜3着馬の人気(年ごと)</h3>
+          <div class="legend"><span><i class="sw" data-draw="sw1"></i>1着</span><span><i class="sw" style="background:var(--cds-chart-muted)"></i>2・3着</span></div>
+          <div class="chart" data-draw="hist-chart" data-source="history_races"></div>
+        </div>
+        <div>
+          <h3>人気別の勝率・3着内率</h3>
+          <div class="legend"><span><i class="sw" data-draw="sw2"></i>勝率</span><span><i class="sw" style="background:var(--cds-chart-muted)"></i>3着内率</span></div>
+          <div class="bars" data-draw="pop-bars" data-source="pop_stats"></div>
+        </div>
+      </div>
+      <details>
+        <summary>年ごとの結果の表</summary>
+        <div class="scroll"><table data-source="history_races" data-row-key="race_key,年">
+          <thead><tr><th class="n" data-field="年">年</th><th data-field="競馬場">場</th><th data-field="コース">コース</th><th data-field="馬場">馬場</th><th class="n" data-field="頭数">頭数</th><th data-field="1着">1着</th><th class="n" data-field="1着_人気">人気</th><th class="n" data-field="1着_単勝">単勝</th><th data-field="2着">2着</th><th class="n" data-field="2着_人気">人気</th><th data-field="3着">3着</th><th class="n" data-field="3着_人気">人気</th><th class="n" data-field="1番人気の着順">1番人気の着順</th><th class="n" data-field="本番ペース(前半3F−後半3F)">ペース差</th></tr></thead>
+          <tbody data-draw="hist-body"></tbody>
+        </table></div>
+      </details>
+    </section>
+
+    <section id="backtest">
+      <h2>モデルと人気の事後成績の推移(検証)</h2>
+      <p class="muted">各年を、その年を学習に使わないモデルで予測した検証値(実際に予想を出した年ではない)。棒が左(負)ならその年はモデルが人気だけより当てはまりが良い。</p>
+      <p data-draw="bt-model" class="muted">—</p>
+      <div class="chart" data-draw="bt-chart" data-source="backtest"></div>
+      <details>
+        <summary>年ごとの検証値の表</summary>
+        <div class="scroll"><table data-source="backtest" data-row-key="race_key,年">
+          <thead><tr><th class="n" data-field="年">年</th><th class="n" data-field="PL_モデル">PL モデル</th><th class="n" data-field="PL_人気だけ">PL 人気だけ</th><th class="n" data-field="PL差(モデル−人気)">差</th><th class="n" data-field="3着内LL_モデル">3着内LL モデル</th><th class="n" data-field="3着内LL_人気だけ">人気だけ</th><th class="n" data-field="印8頭の3着内">印8頭の3着内</th><th data-field="◎">◎</th><th class="n" data-field="◎の着順">◎の着順</th><th class="n" data-field="1番人気の着順">1番人気の着順</th></tr></thead>
+          <tbody data-draw="bt-body"></tbody>
+        </table></div>
+      </details>
+    </section>
+
+    <section id="memo">
+      <h2>メモ</h2>
+      <div data-draw="memo"></div>
+      <details>
+        <summary>このレースのナレッジ(KNOWLEDGE.md の番号付き項目)</summary>
+        <div data-draw="knowledge"></div>
+      </details>
+    </section>
+
+    <section id="provenance">
+      <h2>出典と検算</h2>
+      <div class="scroll"><table data-source="sources" data-row-key="race_key,種類">
+        <thead><tr><th data-field="種類">種類</th><th data-field="ファイル">ファイル</th><th data-field="参照">参照(ブランチ)</th><th data-field="コミット">コミット</th><th data-field="注記">注記</th></tr></thead>
+        <tbody data-draw="src-body"></tbody>
+      </table></div>
+      <details>
+        <summary>build.py の検算(このレース)</summary>
+        <div class="scroll"><table data-source="checks" data-row-key="race_key,検算">
+          <thead><tr><th data-field="検算">検算</th><th data-field="期待値">期待値</th><th data-field="計算値">計算値</th><th data-field="結果">結果</th><th data-field="注記">注記</th></tr></thead>
+          <tbody data-draw="chk-body"></tbody>
+        </table></div>
+      </details>
+    </section>
+  </section>
+</div>
+
+<script>
+{
+  const IDS = ['races', 'picks', 'history_races', 'history_runners', 'backtest', 'live_eval', 'bets', 'notes', 'sources', 'checks'];
+  for (const id of IDS) {
+    dash.loader(id, {
+      description: 'dashboard/build.py が書いた {rows, meta} の rows を表にする(列は全行のキーの和)',
+      fn: ({answer}) => {
+        const rows = answer.rows || [];
+        const columns = [];
+        for (const r of rows) for (const k of Object.keys(r)) if (!columns.includes(k)) columns.push(k);
+        return {data: rows, columns, meta: answer.meta};
+      },
+    });
+  }
+
+  dash.calc('fav_stats', {
+    title: '歴代の1番人気の成績',
+    description: '過去の結果(全頭)から、レースごとに1番人気の勝率・3着内率、1着馬の人気の中央値、9番人気以下の勝ち数を数える',
+    inputs: ['history_runners', 'races'],
+    fn: (runners, races) => races.map((race) => {
+      const rows = runners.filter((r) => r.race_key === race.race_key && Number.isFinite(Number(r['着順'])));
+      const years = [...new Set(rows.map((r) => r['年']))].sort((a, b) => a - b);
+      const fav = rows.filter((r) => r['人気'] === 1);
+      const win = rows.filter((r) => Number(r['着順']) === 1).map((r) => r['人気']).filter((x) => x != null).sort((a, b) => a - b);
+      const med = win.length ? (win.length % 2 ? win[(win.length - 1) / 2] : (win[win.length / 2 - 1] + win[win.length / 2]) / 2) : null;
+      return {race_key: race.race_key, 'レース名': race['レース名'], '期間': years.length ? `${years[0]}〜${years[years.length - 1]}年` : '',
+        '年数': years.length,
+        '1番人気の勝率%': fav.length ? Math.round(1000 * fav.filter((r) => Number(r['着順']) === 1).length / fav.length) / 10 : null,
+        '1番人気の3着内率%': fav.length ? Math.round(1000 * fav.filter((r) => Number(r['着順']) <= 3).length / fav.length) / 10 : null,
+        '1着の人気の中央値': med, '9番人気以下の勝ち': win.filter((x) => x >= 9).length};
+    }),
+  });
+
+  dash.calc('pop_stats', {
+    title: '人気別の勝率・3着内率(選んだレース)',
+    description: '選んだレースの過去の結果(全頭)を人気 1〜9 と 10以下 に分け、勝率と3着内率を数える',
+    inputs: ['history_runners'],
+    fn: (runners) => {
+      const key = dash.params().race || 'japancup_2026';
+      const rows = runners.filter((r) => r.race_key === key && Number.isFinite(Number(r['着順'])) && r['人気'] != null);
+      const band = (p) => (p >= 10 ? '10以下' : String(p));
+      const out = [];
+      for (const b of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10以下']) {
+        const g = rows.filter((r) => band(r['人気']) === b);
+        out.push({race_key: key, '人気': b, '頭数': g.length,
+          '勝率%': g.length ? Math.round(1000 * g.filter((r) => Number(r['着順']) === 1).length / g.length) / 10 : null,
+          '3着内率%': g.length ? Math.round(1000 * g.filter((r) => Number(r['着順']) <= 3).length / g.length) / 10 : null});
+      }
+      return out;
+    },
+  });
+
+  dash.calc('bt_totals', {
+    title: '検証の合計(選んだレース)',
+    description: '選んだレースの検証値を全年で合計し、PL の差(モデル−人気だけ)と、モデルが良かった年数を数える',
+    inputs: ['backtest'],
+    fn: (backtest) => {
+      const key = dash.params().race || 'japancup_2026';
+      const g = backtest.filter((r) => r.race_key === key);
+      const sum = (c) => g.reduce((s, r) => s + r[c], 0);
+      return [{race_key: key, '年数': g.length, 'PL合計_モデル': Math.round(sum('PL_モデル') * 1000) / 1000,
+        'PL合計_人気だけ': Math.round(sum('PL_人気だけ') * 1000) / 1000,
+        'PL差合計': Math.round((sum('PL_モデル') - sum('PL_人気だけ')) * 1000) / 1000,
+        'モデルが良かった年': g.filter((r) => r['PL差(モデル−人気)'] < 0).length}];
+    },
+  });
+
+  dash.calc('bet_totals', {
+    title: '公表した買い目案の合計(選んだレース)',
+    description: '区分が 公表した配分案 の行だけを合計する(参考の仮案は含めない)',
+    inputs: ['bets'],
+    fn: (bets) => {
+      const key = dash.params().race || 'japancup_2026';
+      const g = bets.filter((r) => r.race_key === key && String(r['区分']).startsWith('公表'));
+      return [{race_key: key, '案の数': g.length, '投資合計': g.reduce((s, r) => s + r['投資'], 0),
+        '払戻合計': g.reduce((s, r) => s + r['払戻'], 0), '収支合計': g.reduce((s, r) => s + r['収支'], 0)}];
+    },
+  });
+
+  window.KD = {
+    key: () => dash.params().race || 'japancup_2026',
+    rows: (id) => { const d = dash.data(id); return d.status === 'ok' ? d.data : null; },
+    fmt: (v, n) => (v == null || v === '' || Number.isNaN(v) ? '—' : (typeof v === 'number' ? v.toLocaleString('ja-JP', {minimumFractionDigits: n ?? 0, maximumFractionDigits: n ?? 3}) : String(v))),
+    enc: (s) => encodeURIComponent(String(s)),
+    td: (tr, v, cls, n) => { const td = document.createElement('td'); td.textContent = KD.fmt(v, n); if (cls) td.className = cls; tr.appendChild(td); return td; },
+    msg: (el, d, text) => { el.textContent = d && d.status === 'error' ? 'このデータの読み込みに失敗した。' : (text ?? '—'); },
+  };
+}
+</script>
+
+<script>
+{
+  const {key, rows, fmt, enc, td} = window.KD;
+
+  dash.draw('summary', (el) => {
+    const r = rows('races');
+    if (!r) { el.textContent = '—'; return; }
+    const n = r.length, pred = r.filter((x) => x['予想'] === '出した').length;
+    el.textContent = `${n}レースを掲載。予想(印)を公表したのは ${pred}レースで、残り ${n - pred}レースは予想を出さない判断をしている。各レースの理由はレースの画面に原文のまま載せた。`;
+  });
+
+  dash.draw('race-cards', (el) => {
+    const r = rows('races');
+    el.replaceChildren();
+    if (!r) { el.textContent = dash.data('races').status === 'error' ? 'レース一覧の読み込みに失敗した。' : ''; return; }
+    for (const x of r) {
+      const b = document.createElement('button');
+      b.className = 'card'; b.type = 'button'; b.setAttribute('aria-pressed', String(x.race_key === key()));
+      b.dataset.source = 'races'; b.dataset.where = 'race_key=' + enc(x.race_key);
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = `${x['レース名']} ${x['年']}`;
+      const sub = document.createElement('span'); sub.className = 'muted'; sub.textContent = `${x['開催日']} ${x['競馬場']} ${x['コース']} ${x['グレード']}`;
+      const tags = document.createElement('span'); tags.className = 'tags';
+      const tg = (t, c) => { const s = document.createElement('span'); s.className = 'tag ' + (c || ''); s.textContent = t; tags.appendChild(s); };
+      tg(x['状態'], x['状態'] === '結果確定' ? '' : 'warn');
+      tg('予想: ' + x['予想'], x['予想'] === '出した' ? 'ok' : 'bad');
+      tg('モデル: ' + x['モデルの扱い'], x['暫定'] ? 'warn' : '');
+      const res = document.createElement('span'); res.className = 'muted';
+      res.textContent = x['1着'] ? `1着 ${x['1着']}(${x['1着_人気']}番人気)` : '結果はまだ無い';
+      b.append(nm, sub, tags, res);
+      b.addEventListener('click', () => { dash.setParams({race: x.race_key}); document.getElementById('race')?.scrollIntoView({behavior: 'smooth', block: 'start'}); });
+      el.appendChild(b);
+    }
+  });
+
+  dash.draw('fav-body', (el) => {
+    const r = rows('fav_stats'); el.replaceChildren();
+    if (!r) return;
+    for (const x of r) {
+      const tr = document.createElement('tr'); tr.dataset.key = enc(x.race_key);
+      td(tr, x['レース名']); td(tr, x['期間']); td(tr, x['年数'], 'n'); td(tr, x['1番人気の勝率%'], 'n', 1);
+      td(tr, x['1番人気の3着内率%'], 'n', 1); td(tr, x['1着の人気の中央値'], 'n', 1); td(tr, x['9番人気以下の勝ち'], 'n');
+      el.appendChild(tr);
+    }
+  });
+
+  const race = () => (rows('races') || []).find((x) => x.race_key === key());
+
+  dash.draw('race-title', (el) => { const x = race(); el.textContent = x ? `${x['レース名']} ${x['年']}` : '—'; });
+  dash.draw('race-sub', (el) => {
+    const x = race();
+    el.textContent = x ? `${x['開催日']} ${x['競馬場']} ${x['コース']}・race_id ${x['race_id']}・${x['状態']}。読み元 ${x['参照']}(${x['コミット']})、${x['README']}` : '—';
+  });
+  dash.draw('fig-pred', (el) => { const x = race(); el.textContent = x ? x['予想'] : '—'; });
+  dash.draw('fig-model', (el) => { const x = race(); el.textContent = x ? `${x['モデル']}・${x['モデルの扱い']}` : '—'; });
+  dash.draw('fig-years', (el) => { const x = race(); el.textContent = x ? `${x['歴代の範囲']}(${x['歴代の年数']}回)` : '—'; });
+  dash.draw('fig-pl', (el) => {
+    const t = rows('bt_totals');
+    el.textContent = t && t[0] && t[0]['年数'] ? (t[0]['PL差合計'] > 0 ? '+' : '') + fmt(t[0]['PL差合計'], 3) : '—';
+  });
+  dash.draw('fig-pl-sub', (el) => {
+    const t = rows('bt_totals'); const x = race();
+    el.textContent = t && t[0] && t[0]['年数'] ? `${t[0]['年数']}年の合計。モデルが良かった年 ${t[0]['モデルが良かった年']}/${t[0]['年数']}。負ならモデルが良い。${x ? x['検証'] : ''}` : '—';
+  });
+
+  dash.draw('decision', (el) => {
+    el.replaceChildren();
+    const n = rows('notes'); const x = race();
+    if (!n || !x) return;
+    const want = ['判断', '予想の記録', 'モデルの判断', '状況', 'AI 指数の状況'];
+    const g = n.filter((r) => r.race_key === key() && want.includes(r['種類'])).sort((a, b) => want.indexOf(a['種類']) - want.indexOf(b['種類']));
+    for (const r of g) {
+      const q = document.createElement('div'); q.className = 'quote' + (r['種類'] === '判断' ? '' : ' info');
+      const h = document.createElement('strong'); h.textContent = r['種類'] + '(原文)';
+      const body = document.createElement('div'); body.textContent = r['本文'];
+      const c = document.createElement('cite'); c.textContent = '出典: ' + r['出典'];
+      q.append(h, body, c); el.appendChild(q);
+    }
+  });
+
+  const picksFor = () => (rows('picks') || []).filter((r) => r.race_key === key());
+
+  dash.draw('picks-note', (el) => {
+    el.replaceChildren();
+    const p = picksFor(); if (!p.length) return;
+    const q = document.createElement('div'); q.className = 'quote' + (p[0]['公表'] === '公表した予想' ? ' info' : '');
+    q.textContent = `${p[0]['時点']}・${p[0]['公表']}` + (p[0]['公表'] === '公表した予想' ? '' : '。下の数値は記録として残したもので、予想として出したものではない。');
+    el.appendChild(q);
+  });
+
+  for (const [n, i] of [['sw0', 0], ['sw1', 0], ['sw2', 0]]) dash.draw(n, (el) => { el.style.background = dash.colors[i]; });
+
+  dash.draw('picks-chart', (el) => {
+    el.replaceChildren();
+    const p = picksFor().filter((r) => r['3着内スコア'] != null);
+    if (!p.length) {
+      el.style.minHeight = '0';
+      const m = document.createElement('p'); m.className = 'muted';
+      m.textContent = dash.data('picks').status === 'error' ? '予想データの読み込みに失敗した。' : 'このレースはスコアを出していないため、図は無い(出走予定馬は下の表)。';
+      el.appendChild(m); return;
+    }
+    el.style.minHeight = '';
+    const W = el.clientWidth, rowH = 22, M = {t: 20, r: 40, b: 26, l: Math.min(150, W * 0.35)};
+    const data = [...p].sort((a, b) => b['3着内スコア'] - a['3着内スコア']);
+    const H = M.t + M.b + rowH * data.length; el.style.minHeight = H + 'px';
+    const x = d3.scaleLinear().domain([0, Math.max(100, d3.max(data, (d) => Math.max(d['3着内スコア'], d['人気だけ3着内%'])))]).range([M.l, W - M.r]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'モデルの3着内スコアと人気だけの3着内確率の馬ごとの比較');
+    svg.append('g').attr('transform', `translate(0,${H - M.b})`).call(d3.axisBottom(x).ticks(W < 520 ? 4 : 8).tickFormat((v) => v + '%')).call((g) => g.select('.domain').attr('stroke', 'var(--cds-chart-axis)')).call((g) => g.selectAll('line').attr('stroke', 'var(--cds-chart-grid)'));
+    const y = (i) => M.t + i * rowH + rowH / 2;
+    const tip = d3.select(el).append('div').attr('class', 'tip').style('display', 'none');
+    const g = svg.selectAll('g.r').data(data).join('g').attr('class', 'r');
+    g.append('line').attr('x1', (d) => x(Math.min(d['3着内スコア'], d['人気だけ3着内%']))).attr('x2', (d) => x(Math.max(d['3着内スコア'], d['人気だけ3着内%']))).attr('y1', (d, i) => y(i)).attr('y2', (d, i) => y(i)).style('stroke', 'var(--cds-chart-muted)').attr('stroke-width', 2);
+    g.append('circle').attr('cx', (d) => x(d['人気だけ3着内%'])).attr('cy', (d, i) => y(i)).attr('r', 4).style('fill', 'var(--cds-chart-muted)');
+    g.append('circle').attr('cx', (d) => x(d['3着内スコア'])).attr('cy', (d, i) => y(i)).attr('r', 5).style('fill', dash.colors[0]);
+    g.append('text').attr('x', M.l - 6).attr('y', (d, i) => y(i) + 4).attr('text-anchor', 'end')
+      .style('font-weight', (d) => (d['着順'] != null && d['着順'] <= 3 ? 600 : 400)).style('fill', (d) => (d['着順'] != null && d['着順'] <= 3 ? 'var(--color-fg)' : null))
+      .text((d) => `${d['印'] || ''}${d['馬番'] ?? ''} ${d['馬名']}`);
+    g.append('text').attr('x', (d) => x(Math.max(d['3着内スコア'], d['人気だけ3着内%'])) + 8).attr('y', (d, i) => y(i) + 4)
+      .style('fill', 'var(--color-fg)').text((d) => (d['着順'] != null && d['着順'] <= 3 ? d['着順'] + '着' : ''));
+    g.append('rect').attr('x', 0).attr('width', W).attr('y', (d, i) => y(i) - rowH / 2).attr('height', rowH).attr('fill', 'transparent')
+      .on('mousemove', (ev, d) => {
+        const [mx, my] = d3.pointer(ev, el);
+        tip.style('display', null).style('left', Math.min(mx + 12, W - 220) + 'px').style('top', my + 12 + 'px')
+          .text(`${d['馬名']}: モデル ${fmt(d['3着内スコア'], 1)}% / 人気だけ ${fmt(d['人気だけ3着内%'], 1)}%・${d['人気']}番人気・着順 ${fmt(d['着順'])}`);
+      }).on('mouseleave', () => tip.style('display', 'none'));
+  });
+
+  dash.draw('picks-body', (el) => {
+    el.replaceChildren();
+    for (const r of picksFor()) {
+      const tr = document.createElement('tr'); tr.dataset.key = enc(r.race_key) + ',' + enc(r['馬名']);
+      if (r['着順'] != null && r['着順'] <= 3) tr.className = 'top3';
+      td(tr, r['印'] || ''); td(tr, r['モデル順位'], 'n'); td(tr, r['馬番'], 'n'); td(tr, r['馬名']); td(tr, r['人気'], 'n');
+      td(tr, r['単勝オッズ'], 'n', 1); td(tr, r['3着内スコア'], 'n', 1); td(tr, r['推定勝率%'], 'n', 1); td(tr, r['人気だけ3着内%'], 'n', 1);
+      td(tr, r['モデル/人気'], 'n', 2); td(tr, r['着順'], 'n'); td(tr, r['確定単勝'], 'n', 1);
+      el.appendChild(tr);
+    }
+  });
+
+  dash.draw('eval-body', (el) => {
+    el.replaceChildren();
+    for (const r of (rows('live_eval') || []).filter((x) => x.race_key === key())) {
+      const tr = document.createElement('tr'); tr.dataset.key = [r.race_key, r['オッズ'], r['予想']].map(enc).join(',');
+      td(tr, r['オッズ']); td(tr, r['予想']); td(tr, r['PL'], 'n', 3); td(tr, r['3着内LL'], 'n', 4); td(tr, r['1着の推定勝率%'], 'n', 1); td(tr, r['1〜3着の3着内順位']);
+      el.appendChild(tr);
+    }
+  });
+  dash.draw('eval-empty', (el) => { const n = (rows('live_eval') || []).filter((x) => x.race_key === key()).length; el.textContent = n ? '' : 'まだ結果が出ていないため、事後評価は無い。'; });
+
+  dash.draw('bet-body', (el) => {
+    el.replaceChildren();
+    for (const r of (rows('bets') || []).filter((x) => x.race_key === key())) {
+      const tr = document.createElement('tr'); tr.dataset.key = enc(r.race_key) + ',' + enc(r['案']);
+      td(tr, r['案']); td(tr, r['区分']); td(tr, r['内容']); td(tr, r['投資'], 'n'); td(tr, r['払戻'], 'n'); td(tr, r['収支'], 'n');
+      el.appendChild(tr);
+    }
+  });
+  dash.draw('bet-total', (el) => {
+    el.replaceChildren();
+    const t = rows('bet_totals');
+    if (!t || !t[0] || !t[0]['案の数']) return;
+    const mk = (f, v) => { const b = document.createElement('b'); b.dataset.source = 'bet_totals'; b.dataset.field = f; b.dataset.row = '0'; b.textContent = fmt(v); return b; };
+    el.append('公表した ', mk('案の数', t[0]['案の数']), ' 案の合計: 投資 ', mk('投資合計', t[0]['投資合計']), ' 円、払戻 ', mk('払戻合計', t[0]['払戻合計']), ' 円、収支 ', mk('収支合計', t[0]['収支合計']), ' 円(1レースの結果)。');
+  });
+  dash.draw('bet-empty', (el) => {
+    const x = race(); const n = (rows('bets') || []).filter((r) => r.race_key === key()).length;
+    el.textContent = n ? '' : (x && x['予想'] !== '出した' ? '予想・買い目は出していないため、収支は無い。' : '買い目の記録は無い。');
+  });
+
+  dash.draw('hist-chart', (el) => {
+    el.replaceChildren();
+    const h = (rows('history_races') || []).filter((r) => r.race_key === key());
+    if (!h.length) return;
+    const W = el.clientWidth, H = 300, M = {t: 12, r: 12, b: 28, l: 40};
+    const x = d3.scaleBand().domain(h.map((d) => d['年'])).range([M.l, W - M.r]).padding(0.2);
+    const ymax = d3.max(h, (d) => Math.max(d['1着_人気'] || 0, d['2着_人気'] || 0, d['3着_人気'] || 0));
+    const y = d3.scaleLinear().domain([1, ymax]).nice().range([M.t, H - M.b]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', '年ごとの1〜3着馬の人気');
+    const every = Math.ceil(h.length / Math.max(2, Math.floor(W / 48)));
+    svg.append('g').attr('transform', `translate(0,${H - M.b})`).call(d3.axisBottom(x).tickValues(h.map((d) => d['年']).filter((v, i) => i % every === 0))).call((g) => g.select('.domain').attr('stroke', 'var(--cds-chart-axis)'));
+    svg.append('g').attr('transform', `translate(${M.l},0)`).call(d3.axisLeft(y).ticks(6).tickFormat((v) => v + '人')).call((g) => g.select('.domain').remove()).call((g) => g.selectAll('line').attr('x2', W - M.l - M.r).attr('stroke', 'var(--cds-chart-grid)'));
+    const pts = h.flatMap((d) => [['3着', d['3着_人気'], d['3着']], ['2着', d['2着_人気'], d['2着']], ['1着', d['1着_人気'], d['1着']]].filter((p) => p[1] != null).map((p) => ({y: d['年'], k: p[0], v: p[1], n: p[2]})));
+    const tip = d3.select(el).append('div').attr('class', 'tip').style('display', 'none');
+    svg.selectAll('circle').data(pts).join('circle').attr('cx', (d) => x(d.y) + x.bandwidth() / 2).attr('cy', (d) => y(d.v)).attr('r', (d) => (d.k === '1着' ? 5 : 3.5))
+      .style('fill', (d) => (d.k === '1着' ? dash.colors[0] : 'var(--cds-chart-muted)'))
+      .on('mousemove', (ev, d) => { const [mx, my] = d3.pointer(ev, el); tip.style('display', null).style('left', Math.min(mx + 10, W - 200) + 'px').style('top', my + 10 + 'px').text(`${d.y}年 ${d.k} ${d.n}(${d.v}番人気)`); })
+      .on('mouseleave', () => tip.style('display', 'none'));
+  });
+
+  dash.draw('pop-bars', (el) => {
+    el.replaceChildren();
+    const p = rows('pop_stats'); if (!p) return;
+    const head = ['人気', '勝率', '', '3着内率', ''];
+    for (const t of head) { const s = document.createElement('span'); s.className = 'muted'; s.textContent = t; el.appendChild(s); }
+    p.forEach((r, i) => {
+      const a = document.createElement('span'); a.textContent = r['人気'] + (r['人気'] === '10以下' ? '' : '番'); el.appendChild(a);
+      for (const [f, c] of [['勝率%', dash.colors[0]], ['3着内率%', 'var(--cds-chart-muted)']]) {
+        const w = document.createElement('div'); const b = document.createElement('div'); b.className = 'bar';
+        b.style.width = (r[f] || 0) + '%'; b.style.background = c; w.appendChild(b); el.appendChild(w);
+        const v = document.createElement('span'); v.className = 'n'; v.dataset.source = 'pop_stats'; v.dataset.field = f; v.dataset.row = String(i);
+        v.textContent = r[f] == null ? '—' : fmt(r[f], 1) + '%'; el.appendChild(v);
+      }
+    });
+  });
+
+  dash.draw('hist-body', (el) => {
+    el.replaceChildren();
+    for (const r of (rows('history_races') || []).filter((x) => x.race_key === key()).sort((a, b) => b['年'] - a['年'])) {
+      const tr = document.createElement('tr'); tr.dataset.key = enc(r.race_key) + ',' + enc(r['年']);
+      td(tr, r['年'], 'n'); td(tr, r['競馬場']); td(tr, r['コース']); td(tr, r['馬場']); td(tr, r['頭数'], 'n');
+      td(tr, r['1着']); td(tr, r['1着_人気'], 'n'); td(tr, r['1着_単勝'], 'n', 1); td(tr, r['2着']); td(tr, r['2着_人気'], 'n');
+      td(tr, r['3着']); td(tr, r['3着_人気'], 'n'); td(tr, r['1番人気の着順'], 'n'); td(tr, r['本番ペース(前半3F−後半3F)'], 'n', 1);
+      el.appendChild(tr);
+    }
+  });
+
+  dash.draw('bt-model', (el) => {
+    const b = (rows('backtest') || []).find((r) => r.race_key === key());
+    el.textContent = b ? `モデル: ${b['モデル']}。方法: ${b['方法']}。${b['注記']}` : '—';
+  });
+
+  dash.draw('bt-chart', (el) => {
+    el.replaceChildren();
+    const b = (rows('backtest') || []).filter((r) => r.race_key === key());
+    if (!b.length) return;
+    const W = el.clientWidth, H = 300, M = {t: 14, r: 12, b: 28, l: 48};
+    const x = d3.scaleBand().domain(b.map((d) => d['年'])).range([M.l, W - M.r]).padding(0.25);
+    const ext = d3.max(b, (d) => Math.abs(d['PL差(モデル−人気)'])) || 1;
+    const y = d3.scaleLinear().domain([-ext, ext]).nice().range([H - M.b, M.t]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', '年ごとの PL の差(モデル−人気だけ)');
+    svg.append('g').attr('transform', `translate(${M.l},0)`).call(d3.axisLeft(y).ticks(6)).call((g) => g.select('.domain').remove()).call((g) => g.selectAll('line').attr('x2', W - M.l - M.r).attr('stroke', 'var(--cds-chart-grid)'));
+    const every = Math.ceil(b.length / Math.max(2, Math.floor(W / 48)));
+    svg.append('g').attr('transform', `translate(0,${H - M.b})`).call(d3.axisBottom(x).tickValues(b.map((d) => d['年']).filter((v, i) => i % every === 0))).call((g) => g.select('.domain').remove());
+    svg.append('line').attr('x1', M.l).attr('x2', W - M.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-reference)');
+    const tip = d3.select(el).append('div').attr('class', 'tip').style('display', 'none');
+    svg.selectAll('rect.b').data(b).join('rect').attr('class', 'b').attr('x', (d) => x(d['年'])).attr('width', x.bandwidth())
+      .attr('y', (d) => y(Math.max(0, d['PL差(モデル−人気)']))).attr('height', (d) => Math.abs(y(d['PL差(モデル−人気)']) - y(0)))
+      .style('fill', (d) => (d['PL差(モデル−人気)'] < 0 ? dash.colors[0] : 'var(--cds-chart-muted)'))
+      .on('mousemove', (ev, d) => { const [mx, my] = d3.pointer(ev, el); tip.style('display', null).style('left', Math.min(mx + 10, W - 240) + 'px').style('top', my + 10 + 'px').text(`${d['年']}年 差 ${fmt(d['PL差(モデル−人気)'], 3)}(モデル ${fmt(d['PL_モデル'], 3)} / 人気 ${fmt(d['PL_人気だけ'], 3)})・◎ ${d['◎']} ${fmt(d['◎の着順'])}着`); })
+      .on('mouseleave', () => tip.style('display', 'none'));
+    svg.append('text').attr('x', M.l + 4).attr('y', M.t + 10).text('上: 人気だけが良い');
+    svg.append('text').attr('x', M.l + 4).attr('y', H - M.b - 6).text('下: モデルが良い');
+  });
+
+  dash.draw('bt-body', (el) => {
+    el.replaceChildren();
+    for (const r of (rows('backtest') || []).filter((x) => x.race_key === key()).sort((a, b) => b['年'] - a['年'])) {
+      const tr = document.createElement('tr'); tr.dataset.key = enc(r.race_key) + ',' + enc(r['年']);
+      td(tr, r['年'], 'n'); td(tr, r['PL_モデル'], 'n', 3); td(tr, r['PL_人気だけ'], 'n', 3); td(tr, r['PL差(モデル−人気)'], 'n', 3);
+      td(tr, r['3着内LL_モデル'], 'n', 4); td(tr, r['3着内LL_人気だけ'], 'n', 4); td(tr, r['印8頭の3着内'], 'n'); td(tr, r['◎']); td(tr, r['◎の着順'], 'n'); td(tr, r['1番人気の着順'], 'n');
+      el.appendChild(tr);
+    }
+  });
+
+  const noteList = (el, kinds, exclude) => {
+    el.replaceChildren();
+    const n = (rows('notes') || []).filter((r) => r.race_key === key() && (kinds ? kinds.includes(r['種類']) : !exclude.includes(r['種類'])));
+    for (const r of n) {
+      const d = document.createElement('div'); d.className = 'note';
+      const h = document.createElement('strong'); h.textContent = r['番号'] ? `${r['番号']} ${r['見出し'] || ''}` : r['種類'];
+      const b = document.createElement('div'); b.textContent = r['本文'];
+      const c = document.createElement('div'); c.className = 'muted'; c.textContent = '出典: ' + r['出典'] + (r['章'] ? `(${r['章']})` : '');
+      d.append(h, b, c); el.appendChild(d);
+    }
+    if (!n.length) el.textContent = '記録は無い。';
+  };
+  dash.draw('memo', (el) => noteList(el, null, ['ナレッジ', '判断', '予想の記録', 'モデルの判断', '状況', 'AI 指数の状況']));
+  dash.draw('knowledge', (el) => noteList(el, ['ナレッジ']));
+
+  dash.draw('src-body', (el) => {
+    el.replaceChildren();
+    for (const r of (rows('sources') || []).filter((x) => x.race_key === key())) {
+      const tr = document.createElement('tr'); tr.dataset.key = enc(r.race_key) + ',' + enc(r['種類']);
+      td(tr, r['種類']); td(tr, r['ファイル']).style.overflowWrap = 'anywhere'; td(tr, r['参照']); td(tr, r['コミット']); td(tr, r['注記']);
+      el.appendChild(tr);
+    }
+  });
+  dash.draw('chk-body', (el) => {
+    el.replaceChildren();
+    for (const r of (rows('checks') || []).filter((x) => x.race_key === key())) {
+      const tr = document.createElement('tr'); tr.dataset.key = enc(r.race_key) + ',' + enc(r['検算']);
+      td(tr, r['検算']); td(tr, r['期待値']); td(tr, r['計算値']); td(tr, r['結果']); td(tr, r['注記']);
+      el.appendChild(tr);
+    }
+  });
+}
+</script>

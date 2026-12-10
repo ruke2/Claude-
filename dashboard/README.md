@@ -2,7 +2,52 @@
 
 - 依頼: ユーザー(2026-12-10)。レースごとに、歴代の予想と結果などをダッシュボードで見られるサイトを作る。
 - 担当: ダッシュボード部チャット(セッション session_01MC3bAJGNnH8XfdWYuE5PsR、ブランチ claude/dashboard)。必要なら配下にチャットを置いてよい。報告先は統括室 session_01MC3bAGnSyLS8HN3R2xJ3M2。
-- データ元: races/<名>/、japancup/、models/ai_index/(各ブランチ。統括室が claude/hq に取り込む)。
+- 公開先: https://claude.ai/artifact/WZq7oFYuadVK5agPhsqZ45 (claude.ai の非公開ページ、Data 型。共有はページの Share から所有者が行う)
+- データ元: races/<名>/、japancup/、models/ai_index/(各ブランチを git の参照から直接読む。作業ツリーは変えない)。
 
 ## 状況
-(ダッシュボード部チャットが更新する)
+- 2026-12-10: 初回公開。掲載は ジャパンカップ 2026・チャンピオンズC 2026・阪神JF 2026 の3レース。build.py の検算 28件すべて一致。
+
+## ファイル
+```
+build.py           集約スクリプト。各ブランチから読み、検証スクリプトを一時フォルダで再実行し、data/*.json を作る
+data/*.json        集約結果({rows, meta}。meta に作成日時・読み元の参照@コミット・build.py のコード)
+page/index.html    ダッシュボードの画面(Data 型の files/index.html にそのまま入れる)
+make_docs.py       ダッシュボードのストアに書く文書を publish/ に作る(publish/ はコミットしない)
+artifact.json      公開先の URL と、アップロード済みデータファイルの /_blob/<id>
+```
+
+## 画面の構成
+- レース一覧(カード): 日程・状態・予想を出したか・モデルの扱い(暫定は黄色)・1着。押すと下にレースの画面。
+- 歴代の1番人気の成績(レース別、横並びの比較)。
+- レースの画面:
+  - 要約(今年の予想、モデルの扱い、検証での PL 差の合計、歴代の年数)
+  - 判断(原文): 予想を出さなかった判断・理由、モデルの採否を README から行ごと引用(ファイル:行番号付き)
+  - 今年の予想と結果(馬ごとのモデル3着内スコアと人気だけの比較図、表)。公表していない記録値はその旨を表示
+  - 今年の事後評価(PL・3着内LL)、買い目案と収支(公表した案と、参考の仮案を区別)
+  - 歴代の結果(1〜3着の人気の図、人気別の勝率・3着内率、年ごとの表)
+  - モデルと人気の事後成績の推移(検証値。実際に予想を出した年ではないことを明記)
+  - メモ(振り返り・収支の記録)、ナレッジ(KNOWLEDGE.md の番号付き項目)、出典と検算
+
+## 数値の出どころ(build.py)
+- 歴代の結果: japancup/data/japancup_1990_2026_data.csv、races/championscup_2026/data/cc_2000_2026_data.csv、races/hanshinjf_2026/data/hjf_results_2006_2025.csv(取消・除外・不出走は除く)。
+- 検証値: JC は japancup/scripts/loyo.py、CC は scripts/compare_cand.py(loyo_D.csv)を git archive した一時フォルダで再実行。阪神JF はコミット済みの out/eval_by_year.csv・eval_predictions.csv(候補 B3、人気だけ = c=1)。合計値を README の記載値と照合する。
+- JC 2026 の当日予想: 出力ファイルがリポジトリに無いため、予想を出した時点のコミット 307b3b6 のコード(学習 2006〜2025年)で、11:35 のオッズ・前残り度−0.5・内外度−0.5・平均ペースで再計算し、README 10章の印と一致することを確認。確定オッズでの事後 PL(4.680・人気だけ 4.446)も README と一致。
+- CC 2026: 最後に計算した out/day_*.csv(暫定モデル D、公表していない)と out/review_2026_scores.csv。仮案の買い目は out/bet_plan_*.json を data/result_2026_payouts.json で当てて計算(README の 16,340・53,020・0 円と一致)。
+- 買い目(JC): README 10章の文から投資・払戻を正規表現で抽出(出典の行番号を残す)。
+- 予想の印の ◎ は全レースで 3着内確率1位(阪神JF の README は ◎=勝率1位なので、検証表の ◎ は README の表6と違う年がありうる)。
+
+## 更新の手順(新しいレースの予想・結果が出たとき)
+1. 最新を取る: `git fetch origin claude/hq claude/race-<名> claude/model-ai-index`
+2. 新しいレースを足す場合: build.py の RACES に1行足す(`races/<名>/` が CC と同じ形なら adapter は `races`。違う形なら adapter 関数を足す)。読み元の参照は候補のうちフォルダを最後に更新したものが自動で選ばれる。README の判断の行を引用する正規表現も、必要なら adapter に足す。
+3. 集約: `python3 dashboard/build.py`。検算に不一致があると書き出さずに止まる(原因を直してから進む)。`--check` で書き出さずに検算だけできる。
+4. データのアップロード: Claude が Artifact ツールで data/*.json を1ファイルずつアップロードする(url=公開先、asset: true)。返ってきた /_blob/<id> で artifact.json の assets を書き換える。
+5. 文書を作る: `python3 dashboard/make_docs.py`(page/index.html を変えたときもこれで反映される)。
+6. 書き込み: Claude が ArtifactData の batch で、datasets/<名>(10件)と files/index.html を publish/ の JSON から set する(各文書の if_version は直前に読んだ版)。同じ URL のまま更新される。
+7. 古いアップロード(前の /_blob/<id>)を Artifact の delete(path に id)で消す。
+8. dashboard/ をコミットして claude/dashboard に push し、統括室へ報告する。
+
+## 注意
+- 回収率や的中を保証するものではない。事後評価・収支は1レースの値で、モデルの良し悪しは判断できない。
+- データファイル(attached file)は、ページを開ける人なら誰でも全行を読める。
+- AI 指数(models/ai_index)は未出力。出力ファイルが models/ai_index/out/ に入ったら、build.py の ai_index で読み込み、予想の表に列を足す(未実装)。
