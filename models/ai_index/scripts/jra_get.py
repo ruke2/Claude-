@@ -43,12 +43,23 @@ def _curl(args, out):
     return ok, code
 
 
+def _retry(fn):
+    # 一時的な失敗(503・接続切れ)だけ、30秒・90秒あけて最大2回まで取り直す
+    for i, w in enumerate([0, 30, 90]):
+        if w:
+            time.sleep(w)
+        _wait()
+        ok, code = fn()
+        if ok or code not in ('503', '000', '502', '504'):
+            return ok, code
+    return ok, code
+
+
 def get(url, name, force=False):
     out = RAW + name + '.gz'
     if os.path.exists(out) and not force:
         return out
-    _wait()
-    ok, code = _curl([url], out)
+    ok, code = _retry(lambda: _curl([url], out))
     if not ok:
         raise FetchError(f'fetch failed {code} {url}')
     return out
@@ -58,8 +69,7 @@ def post(path, cname, name, force=False):
     out = RAW + name + '.gz'
     if os.path.exists(out) and not force:
         return out
-    _wait()
-    ok, code = _curl(['--data-urlencode', f'cname={cname}', 'https://www.jra.go.jp' + path], out)
+    ok, code = _retry(lambda: _curl(['--data-urlencode', f'cname={cname}', 'https://www.jra.go.jp' + path], out))
     if not ok:
         raise FetchError(f'fetch failed {code} {path} {cname}')
     return out
