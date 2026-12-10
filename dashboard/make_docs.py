@@ -36,5 +36,5 @@ for k, url in A['assets'].items():
 html = open(os.path.join(H, 'page', 'index.html'), encoding='utf-8').read()
 json.dump({'text': html}, open(os.path.join(OUT, 'files_index.html.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 json.dump({'title': '競馬予想ダッシュボード', 'lang': 'ja'}, open(os.path.join(OUT, 'dash_meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)
-json.dump({'race': 'japancup_2026'}, open(os.path.join(OUT, 'dash_params.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+json.dump({'race': ''}, open(os.path.join(OUT, 'dash_params.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('作成:', sorted(os.listdir(OUT)))

@@ -636,6 +636,29 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+    # レース一覧のカード用: 2026年の1〜3着と、モデルの評価が当たったか(予想を出したかどうかに関わらず、記録値で)
+    for rc in o.t['races']:
+        race = rc['race_key']
+        p = [x for x in o.t['picks'] if x['race_key'] == race]
+        fin = sorted([x for x in p if x.get('着順') is not None], key=lambda x: x['着順'])
+        rc['1〜3着'] = ' / '.join(f"{x['着順']}着 {x['馬名']}({x['確定人気']}人気)" for x in fin[:3]) or None
+        sc = [x for x in p if x.get('モデル順位') is not None]
+        if sc and fin:
+            top8 = {x['馬名'] for x in sc if x['モデル順位'] <= 8}
+            m1 = min(sc, key=lambda x: x['モデル順位'])
+            rc['モデル上位8頭の3着内'] = sum(1 for x in fin[:3] if x['馬名'] in top8)
+            rc['モデル1位'] = m1['馬名']; rc['モデル1位の着順'] = m1['着順']
+        else:
+            rc['モデル上位8頭の3着内'] = None; rc['モデル1位'] = sc[0]['馬名'] if sc else None; rc['モデル1位の着順'] = None
+        le = [x for x in o.t['live_eval'] if x['race_key'] == race and x['オッズ'] == '確定']
+        mo = [x for x in le if x['予想'] != '人気だけ']
+        po = [x for x in le if x['予想'] == '人気だけ']
+        rc['事後PL_モデル'] = mo[0]['PL'] if mo else None
+        rc['事後PL_モデルの条件'] = mo[0]['予想'] if mo else None
+        rc['事後PL_人気だけ'] = po[0]['PL'] if po else None
+        if mo and po:
+            o.check(race, '一覧用の事後PL(確定オッズ)の行が1つに決まる', True, len(po) == 1)
+
     # 件数と整合の検算
     for race in [c['key'] for c in RACES]:
         hr = [x for x in o.t['history_races'] if x['race_key'] == race]
