@@ -1,0 +1,678 @@
+"""予想ダッシュボードのデータ集約(ダッシュボード部)。
+
+使い方(リポジトリのどこからでも):
+    git fetch origin claude/hq claude/race-championscup_2026 claude/race-hanshinjf_2026 claude/model-ai-index
+    python3 dashboard/build.py            # dashboard/data/*.json を作り直す
+    python3 dashboard/build.py --check    # 作り直さず、検算だけ行う
+
+方針:
+- 数値はすべてリポジトリのファイルから読む。手で書き写した数値は無い。
+- 読み元は作業ツリーではなく git の参照(ブランチ)。レースごとに候補の参照のうち、そのフォルダを
+  最後に更新した参照を使い、参照名・コミット・コミット日時を出典として残す(sources.json)。
+- 1年除外などの検証値は、各レースのスクリプトを一時フォルダ(git archive)で再実行して得る。
+  リポジトリの作業ツリーは変えない。再実行の合計値は README の記載値と照合する(assert)。
+- README・KNOWLEDGE の文章(判断・理由・教訓)は、行をそのまま引用し、ファイルと行番号を残す。
+"""
+import argparse, io, json, os, re, shutil, subprocess, sys, tarfile, tempfile
+from datetime import datetime, timezone, timedelta
+
+import numpy as np
+import pandas as pd
+
+ROOT = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True,
+                      cwd=os.path.dirname(os.path.abspath(__file__))).stdout.strip()
+OUT = os.path.join(ROOT, 'dashboard', 'data')
+JST = timezone(timedelta(hours=9))
+
+# ---------------------------------------------------------------- 設定
+# レースごとの読み元。refs は候補(先頭ほど優先ではなく、フォルダを最後に更新した参照を使う)。
+RACES = [
+    {'key': 'japancup_2026', 'adapter': 'japancup', 'dir': 'japancup',
+     'refs': ['origin/claude/hq', 'HEAD'],
+     # 当日予想を出した時点のコード(学習 2006〜2025年)。README 10章の当日11:35の印を再現する。
+     'raceday_commit': '307b3b6'},
+    {'key': 'championscup_2026', 'adapter': 'races', 'dir': 'races/championscup_2026',
+     'refs': ['origin/claude/race-championscup_2026', 'origin/claude/hq', 'HEAD']},
+    {'key': 'hanshinjf_2026', 'adapter': 'hanshinjf', 'dir': 'races/hanshinjf_2026',
+     'refs': ['origin/claude/race-hanshinjf_2026', 'origin/claude/hq', 'HEAD']},
+]
+AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', 'origin/claude/hq', 'HEAD']}
+
+
+# ---------------------------------------------------------------- git
+def git(*a, binary=False):
+    r = subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=not binary)
+    if r.returncode != 0:
+        raise RuntimeError(f'git {" ".join(a)}: {r.stderr}')
+    return r.stdout
+
+
+def ref_ok(ref):
+    return subprocess.run(['git', 'rev-parse', '--verify', '--quiet', ref + '^{commit}'], cwd=ROOT,
+                          capture_output=True).returncode == 0
+
+
+def pick_ref(refs, path):
+    """path を最後に更新した参照(同時刻なら候補の先の方)。"""
+    best = None
+    for r in refs:
+        if not ref_ok(r):
+            continue
+        ct = git('log', '-1', '--format=%ct', r, '--', path).strip()
+        if not ct:
+            continue
+        if best is None or int(ct) > best[1]:
+            best = (r, int(ct))
+    if best is None:
+        raise SystemExit(f'{path} を含む参照が見つからない: {refs}')
+    r = best[0]
+    sha = git('rev-parse', r).strip()
+    last = git('log', '-1', '--format=%H %cI', r, '--', path).split()
+    return {'参照': r, 'コミット': sha[:12], 'フォルダの最終更新コミット': last[0][:12], 'フォルダの最終更新日時': last[1]}
+
+
+def exists(ref, path):
+    return subprocess.run(['git', 'cat-file', '-e', f'{ref}:{path}'], cwd=ROOT, capture_output=True).returncode == 0
+
+
+def show(ref, path):
+    return git('show', f'{ref}:{path}', binary=True)
+
+
+def csv(ref, path, **kw):
+    return pd.read_csv(io.BytesIO(show(ref, path)), encoding='utf-8-sig', **kw)
+
+
+def text(ref, path):
+    return show(ref, path).decode('utf-8-sig')
+
+
+def ls(ref, path):
+    out = git('ls-tree', '--name-only', f'{ref}:{path}') if exists(ref, path) else ''
+    return [x for x in out.splitlines() if x]
+
+
+def archive(ref, path, dest):
+    data = git('archive', ref, path, binary=True)
+    tarfile.open(fileobj=io.BytesIO(data)).extractall(dest, filter='data')
+    return os.path.join(dest, path)
+
+
+def run(cmd, cwd):
+    r = subprocess.run([sys.executable, '-I', *cmd], cwd=cwd, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f'{cmd} @ {cwd}\n{r.stdout[-2000:]}\n{r.stderr[-3000:]}')
+    return r.stdout
+
+
+# ---------------------------------------------------------------- 文章の引用
+def quote_lines(ref, path, pattern, children=True):
+    """pattern に合う箇条書きの行(と、その下の字下げされた行)を、そのまま返す。"""
+    lines = text(ref, path).splitlines()
+    out = []
+    for i, ln in enumerate(lines):
+        if re.search(pattern, ln):
+            block = [ln]
+            ind = len(ln) - len(ln.lstrip())
+            j = i + 1
+            while children and j < len(lines) and lines[j].strip() and (len(lines[j]) - len(lines[j].lstrip())) > ind:
+                block.append(lines[j]); j += 1
+            out.append({'本文': '\n'.join(block), '出典': f'{path}:{i + 1}'})
+    return out
+
+
+def knowledge_items(ref, path, prefix):
+    """KNOWLEDGE.md の番号付き項目(- **K-11 ...** / - C-19 ... / - J-01 ...)。"""
+    lines = text(ref, path).splitlines()
+    out, sec = [], ''
+    pat = re.compile(r'^- (?:\*\*)?(' + prefix + r'-\d+)(?:\s*→\s*更新[^*:]*)?\s*([^*:：]*)(?:\*\*)?[:：]?\s*(.*)$')
+    for i, ln in enumerate(lines):
+        if ln.startswith('## '):
+            sec = ln[3:].strip()
+        m = pat.match(ln)
+        if m:
+            body = [ln]
+            j = i + 1
+            while j < len(lines) and lines[j].startswith('  '):
+                body.append(lines[j]); j += 1
+            out.append({'番号': m.group(1), '見出し': m.group(2).strip(), '章': sec,
+                        '本文': '\n'.join(body), '出典': f'{path}:{i + 1}'})
+    return out
+
+
+# ---------------------------------------------------------------- 評価の計算
+def pl_nll(pw, top):
+    """上位3着の Plackett-Luce 負対数尤度。pw: {馬: 勝率}、top: 1〜3着の馬。"""
+    rem, s = 1.0, 0.0
+    for h in top:
+        s -= np.log(pw[h] / rem); rem -= pw[h]
+    return float(s)
+
+
+def ll3(p3, top):
+    """3着内対数損失(頭数平均)。"""
+    return float(-np.mean([np.log(p3[h]) if h in top else np.log(1 - p3[h]) for h in p3]))
+
+
+def harville(w):
+    w = np.asarray(w, float); w = w / w.sum(); n = len(w); p3 = w.copy()
+    for i in range(n):
+        for j in range(n):
+            if j == i: continue
+            pj = w[j] / (1 - w[i])
+            p3[j] += w[i] * pj
+            for k in range(n):
+                if k in (i, j): continue
+                p3[k] += w[i] * pj * w[k] / (1 - w[i] - w[j])
+    assert abs(p3.sum() - 3) < 1e-9
+    return w, p3
+
+
+def market(odds):
+    inv = 1 / np.asarray(odds, float)
+    return harville(inv)
+
+
+MARKS = ['◎', '○', '▲', '▲', '△', '△', '☆', '☆']
+
+
+def marks_from(p3):
+    order = np.argsort(-np.asarray(p3), kind='stable')
+    out = [''] * len(p3)
+    for r, i in enumerate(order[:8]):
+        out[i] = MARKS[r]
+    return out
+
+
+def num(x):
+    try:
+        v = float(x)
+        return None if np.isnan(v) else v
+    except (TypeError, ValueError):
+        return None
+
+
+# ---------------------------------------------------------------- 出力の入れ物
+class Out:
+    def __init__(self):
+        self.t = {k: [] for k in ['races', 'picks', 'history_races', 'history_runners', 'backtest',
+                                  'live_eval', 'bets', 'notes', 'sources', 'checks']}
+
+    def add(self, k, rows):
+        self.t[k].extend(rows if isinstance(rows, list) else [rows])
+
+    def check(self, race, item, expected, got, ok=None, note=''):
+        ok = (expected == got) if ok is None else ok
+        self.t['checks'].append({'race_key': race, '検算': item, '期待値': str(expected), '計算値': str(got),
+                                 '結果': '一致' if ok else '不一致', '注記': note})
+        if not ok:
+            print(f'[検算 不一致] {race} {item}: 期待 {expected} / 計算 {got}', file=sys.stderr)
+        return ok
+
+
+def src_row(o, race, kind, ref, path, info, note=''):
+    o.add('sources', {'race_key': race, '種類': kind, '参照': info['参照'], 'コミット': info['コミット'],
+                      'ファイル': path, '注記': note})
+
+
+def runner_rows(race, df, cols):
+    rows = []
+    for _, r in df.iterrows():
+        rows.append({'race_key': race, **{k: (None if (isinstance(r.get(v), float) and np.isnan(r.get(v))) else
+                                               (r.get(v).item() if hasattr(r.get(v), 'item') else r.get(v)))
+                                           for k, v in cols.items() if v in df.columns}})
+    return rows
+
+
+def hist_race_rows(race, runners, meta_by_year):
+    """歴代の各年の要約(勝ち馬・1番人気の着順・3着内の人気など)を、全頭データから計算する。"""
+    out = []
+    df = pd.DataFrame(runners)
+    for y, g in df.groupby('年'):
+        g = g[pd.to_numeric(g['着順'], errors='coerce').notna()].copy()
+        if g.empty:
+            continue
+        g['着'] = pd.to_numeric(g['着順']); g = g.sort_values('着')
+        top = g[g['着'] <= 3]
+        fav = g[g['人気'] == 1]
+        w = g[g['着'] == 1].iloc[0]
+        row = {'race_key': race, '年': int(y), '頭数': int(len(g)),
+               '1着': w['馬名'], '1着_人気': num(w['人気']), '1着_単勝': num(w.get('単勝オッズ')),
+               '2着': ' / '.join(g[g['着'] == 2]['馬名']), '2着_人気': num(g[g['着'] == 2]['人気'].min()),
+               '3着': ' / '.join(g[g['着'] == 3]['馬名']), '3着_人気': num(g[g['着'] == 3]['人気'].min()),
+               '3着内の人気の合計': num(top['人気'].sum()),
+               '1番人気の着順': int(fav['着'].iloc[0]) if len(fav) else None,
+               '1番人気の馬名': fav['馬名'].iloc[0] if len(fav) else None,
+               '馬場': g['馬場'].dropna().iloc[0] if '馬場' in g and g['馬場'].notna().any() else None}
+        row.update(meta_by_year.get(int(y), {}))
+        out.append(row)
+    return out
+
+
+# ---------------------------------------------------------------- ジャパンカップ
+def jc(o, cfg, tmp):
+    race, d = cfg['key'], cfg['dir']
+    info = pick_ref(cfg['refs'], d); ref = info['参照']
+    o.add('sources', {'race_key': race, '種類': 'レースのフォルダ', '参照': ref, 'コミット': info['コミット'],
+                      'ファイル': d + '/', '注記': f"フォルダの最終更新 {info['フォルダの最終更新コミット']}({info['フォルダの最終更新日時']})"})
+    readme = f'{d}/README.md'
+
+    # 歴代の結果(全頭)
+    data = csv(ref, f'{d}/data/japancup_1990_2026_data.csv')
+    ids = csv(ref, f'{d}/data/race_ids.csv')
+    bias = csv(ref, f'{d}/data/japancup_bias_1990_2026.csv')
+    data = data[pd.to_numeric(data['着順'], errors='coerce').notna() | (data['年'] == 2026)]
+    runners = runner_rows(race, data, {'年': '年', '着順': '着順', '枠': '枠', '馬番': '馬番', '馬名': '馬名',
+                                       '性': '性', '齢': '齢', '騎手': '騎手', '人気': '人気', '単勝オッズ': '単勝オッズ',
+                                       '複勝払戻': '複勝払戻', '馬場': '馬場', '外国馬': '外国馬'})
+    o.add('history_runners', runners)
+    pace = data.groupby('年')['展開_本番ペース'].first() if '展開_本番ペース' in data else {}
+    meta = {}
+    for _, r in ids.iterrows():
+        y = int(r['年'])
+        b = bias[bias['年'] == y]
+        meta[y] = {'開催日': r['開催日'], 'race_id': str(r['race_id']), '競馬場': '東京', 'コース': '芝2400',
+                   'レース名': r['レース名'], '出典URL': f"https://db.netkeiba.com/race/{r['race_id']}/",
+                   '一覧URL': r['出典URL'],
+                   '本番ペース(前半3F−後半3F)': num(pace.get(y)) if len(pace) else None,
+                   '当日の前残り度': num(b['前残り度'].iloc[0]) if len(b) else None,
+                   '当日の内外度': num(b['内外度'].iloc[0]) if len(b) else None}
+    o.add('history_races', hist_race_rows(race, runners, meta))
+    src_row(o, race, '歴代の結果(全頭)', ref, f'{d}/data/japancup_1990_2026_data.csv', info, '1990〜2026年。取消・除外は除く')
+    src_row(o, race, 'race_id と出典', ref, f'{d}/data/race_ids.csv', info)
+    src_row(o, race, '当日バイアス', ref, f'{d}/data/japancup_bias_1990_2026.csv', info)
+
+    # 1年除外検証(採用モデル、2006〜2026年)を一時フォルダで再実行
+    w = archive(ref, d, os.path.join(tmp, 'jc_now'))
+    lo = os.path.join(tmp, 'jc_loyo.csv')
+    summ = json.loads(run(['scripts/loyo.py', 'data/japancup_1990_2026_data.csv', '--out', lo], w))
+    r = pd.read_csv(lo, encoding='utf-8-sig')
+    o.check(race, '1年除外 PL合計(README 10.1)', 110.393, summ['PL負対数尤度'])
+    o.check(race, '1年除外 人気だけ PL合計(README 10.1)', 111.732, summ['PL負対数尤度_人気だけ'])
+    o.add('backtest', backtest_rows(race, r, 'p3', 'p3人気だけ', 'PL', 'PL人気だけ',
+                                    'A0 採用モデル(学習2006〜2026年・λ=30・基本+当日バイアス)', '1年除外',
+                                    f'{d}/scripts/loyo.py を {ref}({info["コミット"]})で再実行'))
+
+    # 2026年の当日予想(11:35)を、予想を出した時点のコードで再現する
+    rc = cfg['raceday_commit']
+    w2 = archive(rc, d, os.path.join(tmp, 'jc_raceday'))
+    run(['scripts/train.py', 'data/japancup_1990_2026_data.csv', '--year', '2026', '--outdir', 'out'], w2)
+    res = csv(ref, f'{d}/data/result_2026.csv')
+    fin = os.path.join(tmp, 'jc_final_odds.csv')
+    res[['馬番', '馬名', '単勝オッズ']].to_csv(fin, index=False, encoding='utf-8-sig')
+    ln = quote_lines(ref, readme, r'当日11:35時点の印', children=False)
+    assert len(ln) == 1, ln
+    m = re.search(r'前残り度([−\-+]?[\d.]+)・内外度([−\-+]?[\d.]+)', ln[0]['本文'])
+    fb, io_ = [float(x.replace('−', '-')) for x in m.groups()]
+    pub = re.search(r'[:：]\s*((?:[◎○▲△☆]\d+\s*)+)', ln[0]['本文']).group(1).split()
+
+    def score(odds_csv, name):
+        outp = os.path.join(w2, 'out', name)
+        run(['scripts/score_day.py', 'out/model_2026.json', 'out/japancup_2026_tenkai.csv', odds_csv,
+             '--fb', str(fb), '--io', str(io_), '--umaban', 'data/umaban_1126.csv', '--out', outp], w2)
+        return pd.read_csv(outp, encoding='utf-8-sig')
+
+    t = score('data/odds_1129_1135_real.csv', 'day_1129_1135.csv')
+    got = [f"{mk}{int(u)}" for mk, u in zip(t['印'], t['馬番']) if isinstance(mk, str) and mk]
+    o.check(race, '当日11:35の印の再現(README 10章)', ' '.join(pub), ' '.join(got),
+            note=f'コミット {rc} のコードで学習2006〜2025年、平均ペース、前残り度{fb}・内外度{io_}')
+    resd = res.set_index('馬名')
+    for i, h in t.reset_index(drop=True).iterrows():
+        rr = resd.loc[h['馬名']] if h['馬名'] in resd.index else None
+        o.add('picks', {'race_key': race, '時点': '2026-11-29 11:35 当日オッズ', '公表': '公表した予想',
+                        '馬番': int(h['馬番']), '馬名': h['馬名'], '印': h['印'] if isinstance(h['印'], str) else '',
+                        '人気': int(h['人気']), '単勝オッズ': num(h['単勝オッズ']),
+                        '3着内スコア': round(float(h['3着内スコア']), 3), '推定勝率%': round(float(h['推定勝率%']), 3),
+                        '人気だけ3着内%': round(float(h['人気だけ3着内%']), 3), 'モデル/人気': num(h['モデル/人気']),
+                        '着順': int(rr['着順']) if rr is not None else None,
+                        '確定人気': int(rr['人気']) if rr is not None else None,
+                        '確定単勝': num(rr['単勝オッズ']) if rr is not None else None,
+                        'モデル順位': i + 1})
+    o.add('sources', {'race_key': race, '種類': '2026年の当日予想(再現)', '参照': rc, 'コミット': git('rev-parse', rc).strip()[:12],
+                      'ファイル': f'{d}/scripts/train.py → score_day.py(data/odds_1129_1135_real.csv)',
+                      '注記': f'README 10章の印({" ".join(pub)})と一致を確認。出力ファイルはリポジトリに無いため再計算した'})
+    src_row(o, race, '2026年の結果', ref, f'{d}/data/result_2026.csv', info)
+
+    # 事後評価: 11:35 オッズ・確定オッズで、モデルと人気だけ
+    top = res.sort_values('着順')['馬名'].head(3).tolist()
+    tf = score(fin, 'day_final.csv')
+    for label, tt, od in [('11:35 当日', t, dict(zip(t['馬名'], t['単勝オッズ']))), ('確定', tf, dict(zip(res['馬名'], res['単勝オッズ'])))]:
+        pw = dict(zip(tt['馬名'], tt['推定勝率%'] / 100)); p3 = dict(zip(tt['馬名'], tt['3着内スコア'] / 100))
+        names = list(od); mw, mp3 = market([od[n] for n in names])
+        rows = [('モデル(当日予想の条件)', pw, p3), ('人気だけ', dict(zip(names, mw)), dict(zip(names, mp3)))]
+        for mk, a, b in rows:
+            o.add('live_eval', {'race_key': race, 'オッズ': label, '予想': mk, 'PL': round(pl_nll(a, top), 4),
+                                '3着内LL': round(ll3(b, top), 4), '1着の推定勝率%': round(a[top[0]] * 100, 2),
+                                '1〜3着の3着内順位': '・'.join(str(1 + sorted(b, key=lambda k: -b[k]).index(h)) for h in top),
+                                '出典': f'コミット {rc} のコードで再計算(build.py)'})
+    le = [x for x in o.t['live_eval'] if x['race_key'] == race and x['オッズ'] == '確定']
+    o.check(race, '確定オッズの事後PL モデル(README 10章 予想バイアス入力)', 4.680, round(le[0]['PL'], 3))
+    o.check(race, '確定オッズの事後PL 人気だけ(README 10章)', 4.446, round(le[1]['PL'], 3))
+
+    # 買い目と収支(README 10章の文から抽出)
+    b = quote_lines(ref, readme, r'^- 買い目\(scripts/bet_plan\.py', children=False)
+    assert len(b) == 1
+    plans = re.findall(r'案([ABC])(?:\(([^)]*)\))?\s*([\d,]+)円で(?:払戻)?([\d,]+)円', b[0]['本文'])
+    assert len(plans) == 3, plans
+    for p, desc, stake, pay in plans:
+        st, pa = int(stake.replace(',', '')), int(pay.replace(',', ''))
+        o.add('bets', {'race_key': race, '案': f'案{p}', '内容': desc or '(README に内容の記載なし)', '投資': st, '払戻': pa,
+                       '収支': pa - st, '区分': '公表した配分案(馬券は購入していない)', 'オッズ時点': '13:35',
+                       '出典': b[0]['出典']})
+    o.add('notes', [{'race_key': race, '種類': '買い目の記録', **b[0]}])
+
+    # 判断・振り返り・ナレッジ
+    o.add('notes', [{'race_key': race, '種類': '予想の記録', **x} for x in ln])
+    for pat, kind in [(r'^- 結果\(https://db.netkeiba', '結果'), (r'^- 見つかった問題', '振り返り'),
+                      (r'^- 注意: 1レースの結果', '振り返り'), (r'^- 採用ルール\(全体の PL', 'モデルの判断')]:
+        o.add('notes', [{'race_key': race, '種類': kind, **x} for x in quote_lines(ref, readme, pat)])
+    o.add('notes', [{'race_key': race, '種類': 'ナレッジ', **x} for x in knowledge_items(ref, f'{d}/KNOWLEDGE.md', 'K')])
+
+    win = res.sort_values('着順').iloc[0]
+    o.add('races', {'race_key': race, 'レース名': 'ジャパンカップ', '年': 2026, 'グレード': 'G1', '開催日': '2026-11-29',
+                    '競馬場': '東京', 'コース': '芝2400', 'race_id': '202605050812', '頭数': int(len(res)),
+                    '状態': '結果確定', '予想': '出した', '予想の時点': '2026-11-29 11:35(当日オッズ)',
+                    'モデル': 'A0(JC データで学習、Plackett-Luce)', 'モデルの扱い': '採用(2026-12-01 の再検証でも維持)',
+                    '暫定': False, '1着': win['馬名'], '1着_人気': int(win['人気']),
+                    '歴代の範囲': f"{int(min(meta))}〜{int(max(meta))}年", '歴代の年数': len(meta),
+                    '検証': '1年除外 2006〜2026年(21年)', '人気だけの定義': '市場確率(1/単勝オッズを正規化)そのまま',
+                    'README': f'{d}/README.md', '参照': ref, 'コミット': info['コミット']})
+
+
+def backtest_rows(race, r, p3m, p3p, plm, plp, model, method, note):
+    out = []
+    for y, g in r.groupby('年'):
+        g = g.copy(); g['着'] = pd.to_numeric(g['着順数値'], errors='coerce')
+        top = g[g['着'] <= 3]
+        mk = g['印'] if '印' in g else pd.Series(marks_from(g[p3m].values), index=g.index)
+        hon = g[mk == '◎'].iloc[0]
+        fav = g[g['人気'] == 1]
+        yy = g['着'].notna()
+        y3 = (g['着'] <= 3).astype(float)
+        ll = lambda c: float(-np.mean(y3 * np.log(g[c]) + (1 - y3) * np.log(1 - g[c])))
+        out.append({'race_key': race, '年': int(y), 'モデル': model, '方法': method,
+                    'PL_モデル': round(float(g[plm].iloc[0]), 4), 'PL_人気だけ': round(float(g[plp].iloc[0]), 4),
+                    'PL差(モデル−人気)': round(float(g[plm].iloc[0] - g[plp].iloc[0]), 4),
+                    '3着内LL_モデル': round(ll(p3m), 4), '3着内LL_人気だけ': round(ll(p3p), 4),
+                    '印8頭の3着内': int(((mk != '') & (g['着'] <= 3)).sum()),
+                    '◎': hon['馬名'], '◎の着順': num(hon['着']), '◎の人気': num(hon['人気']),
+                    '1番人気の着順': num(fav['着'].iloc[0]) if len(fav) else None,
+                    '頭数': int(yy.sum()), '注記': note})
+    return out
+
+
+# ---------------------------------------------------------------- races/<名>(チャンピオンズC の形)
+def races_adapter(o, cfg, tmp):
+    race, d = cfg['key'], cfg['dir']
+    info = pick_ref(cfg['refs'], d); ref = info['参照']
+    o.add('sources', {'race_key': race, '種類': 'レースのフォルダ', '参照': ref, 'コミット': info['コミット'],
+                      'ファイル': d + '/', '注記': f"フォルダの最終更新 {info['フォルダの最終更新コミット']}({info['フォルダの最終更新日時']})"})
+    readme = f'{d}/README.md'
+    conf = json.loads(text(ref, f'{d}/config.json'))
+    ids = csv(ref, f'{d}/data/race_ids.csv')
+    files = ls(ref, f'{d}/data')
+    dataf = [f for f in files if re.match(r'cc_\d{4}_\d{4}_data\.csv', f)][0]
+    data = csv(ref, f'{d}/data/{dataf}')
+    data = data[pd.to_numeric(data['着順'], errors='coerce').notna()]
+    runners = runner_rows(race, data, {'年': '年', '着順': '着順', '枠': '枠', '馬番': '馬番', '馬名': '馬名', '性': '性',
+                                       '齢': '齢', '騎手': '騎手', '人気': '人気', '単勝オッズ': '単勝オッズ',
+                                       '複勝払戻': '複勝払戻', '馬場': '馬場', '外国馬': '外国馬'})
+    o.add('history_runners', runners)
+    biasf = [f for f in files if re.match(r'cc_bias_\d{4}_\d{4}\.csv', f)]
+    bias = csv(ref, f'{d}/data/{biasf[0]}') if biasf else pd.DataFrame(columns=['年'])
+    pace = data.groupby('年')['展開_本番ペース'].first() if '展開_本番ペース' in data else {}
+    meta = {}
+    for _, r in ids.iterrows():
+        y = int(r['年']); b = bias[bias['年'] == y]
+        meta[y] = {'開催日': r['開催日'], 'race_id': str(r['race_id']), '競馬場': r['競馬場'], 'コース': r['距離'],
+                   'レース名': r['レース名'], '出典URL': f"https://db.netkeiba.com/race/{r['race_id']}/", '一覧URL': r['出典URL'],
+                   '本番ペース(前半3F−後半3F)': num(pace.get(y)) if len(pace) else None,
+                   '当日の前残り度': num(b['前残り度'].iloc[0]) if len(b) else None,
+                   '当日の内外度': num(b['内外度'].iloc[0]) if len(b) else None}
+    o.add('history_races', hist_race_rows(race, runners, meta))
+    src_row(o, race, '歴代の結果(全頭)', ref, f'{d}/data/{dataf}', info, '取消・除外・不出走は除く')
+    src_row(o, race, 'race_id と出典', ref, f'{d}/data/race_ids.csv', info)
+
+    # 1年除外検証(候補比較)を一時フォルダで再実行し、暫定モデル D の年ごとの値を使う
+    w = archive(ref, d, os.path.join(tmp, race))
+    run(['scripts/compare_cand.py'], w)
+    cmp_ = pd.read_csv(os.path.join(w, 'out', 'compare_cand.csv'), encoding='utf-8-sig')
+    dr = cmp_[cmp_['候補'] == 'D'].iloc[0]; pr = cmp_[cmp_['候補'] == '人気だけ'].iloc[0]
+    o.check(race, '1年除外 D の PL合計 2014〜2025年(README 検証結果)', 85.853, round(float(dr['PL_2014-2025']), 3))
+    o.check(race, '1年除外 人気だけ PL合計(README 検証結果)', 87.191, round(float(pr['PL_2014-2025']), 3))
+    r = pd.read_csv(os.path.join(w, 'out', 'loyo_D.csv'), encoding='utf-8-sig')
+    o.add('backtest', backtest_rows(race, r, 'p3', 'p3人気だけ', 'PL', 'PL人気だけ',
+                                    'D 暫定モデル(学習2008〜2025年・λ=100・基本+当日バイアス)', '1年除外',
+                                    f'{d}/scripts/compare_cand.py を {ref}({info["コミット"]})で再実行。D はユーザー承認待ちの暫定'))
+
+    # 2026年: 最後に計算したスコア(印は公表していない)
+    res = csv(ref, f'{d}/data/result_2026.csv') if 'result_2026.csv' in files else None
+    outs = ls(ref, f'{d}/out')
+    days = sorted([f for f in outs if re.match(r'day_\d{4}_\d{4}_(real|yoso)\.csv', f)])
+    last = days[-1]
+    t = csv(ref, f'{d}/out/{last}')
+    tm = re.match(r'day_(\d\d)(\d\d)_(\d\d)(\d\d)_(real|yoso)', last)
+    when = f"2026-{tm.group(1)}-{tm.group(2)} {tm.group(3)}:{tm.group(4)} {'前日発売の実オッズ' if tm.group(5) == 'real' else '予想オッズ'}"
+    resd = res.set_index('馬名') if res is not None else None
+    for i, h in t.reset_index(drop=True).iterrows():
+        rr = resd.loc[h['馬名']] if resd is not None and h['馬名'] in resd.index else None
+        o.add('picks', {'race_key': race, '時点': when, '公表': '公表していない(暫定モデルの記録値)',
+                        '馬番': int(h['馬番']), '馬名': h['馬名'], '印': '', 'モデル順位': i + 1,
+                        '人気': int(h['人気']), '単勝オッズ': num(h['単勝オッズ']),
+                        '3着内スコア': num(h['3着内スコア']), '推定勝率%': num(h['推定勝率%']),
+                        '人気だけ3着内%': num(h['人気だけ3着内%']), 'モデル/人気': num(h['モデル/人気']),
+                        '着順': int(rr['着順']) if rr is not None else None,
+                        '確定人気': int(rr['人気']) if rr is not None else None,
+                        '確定単勝': num(rr['単勝オッズ']) if rr is not None else None})
+    o.check(race, f'{last} の3着内スコア合計', 300.0, round(float(t['3着内スコア'].sum()), 0), ok=abs(t['3着内スコア'].sum() - 300) < 0.01,
+            note='表示値の和(丸め誤差 0.01 以内)')
+    src_row(o, race, '2026年の最後のスコア(暫定・非公表)', ref, f'{d}/out/{last}', info)
+    if res is not None:
+        src_row(o, race, '2026年の結果', ref, f'{d}/data/result_2026.csv', info)
+
+    # 事後評価(review が出したもの)
+    revs = [f for f in outs if re.match(r'review_\d{4}_scores\.csv', f)]
+    if revs:
+        rv = csv(ref, f'{d}/out/{revs[0]}')
+        for _, x in rv.iterrows():
+            ranks = '・'.join(str(int(x[c])) for c in rv.columns if c.endswith('の3着内順位'))
+            o.add('live_eval', {'race_key': race, 'オッズ': x['オッズ'], '予想': x['モデル'], 'PL': round(float(x['PL']), 4),
+                                '3着内LL': round(float(x['3着内LL']), 4), '1着の推定勝率%': round(float(x['1着の勝率%']), 2),
+                                '1〜3着の3着内順位': ranks, '出典': f'{d}/out/{revs[0]}'})
+        src_row(o, race, '事後評価', ref, f'{d}/out/{revs[0]}', info)
+
+    # 買い目(仮案)を確定払戻で当てる(参考)
+    pay = json.loads(text(ref, f'{d}/data/result_2026_payouts.json'))['payouts'] if 'result_2026_payouts.json' in files else {}
+    def hit(kind, nums):
+        for p in pay.get(kind, []):
+            if sorted(int(x) for x in p['組'].split('-')) == sorted(nums):
+                return p['払戻']
+        return 0
+    for f in sorted(x for x in outs if x.startswith('bet_plan_')):
+        bp = json.loads(text(ref, f'{d}/out/{f}'))
+        ex = bp.get('条件', {}).get('exclude')
+        for plan, v in bp['結果'].items():
+            ret = sum(hit(b['券種'], b['馬番']) * b['金額'] // 100 for b in v['買い目'])
+            o.add('bets', {'race_key': race, '案': plan + (f'(馬番{ex}を除外)' if ex else ''),
+                           '内容': ' / '.join(f"{b['券種']} {'-'.join(map(str, b['馬番']))} {b['金額']}円" for b in v['買い目']),
+                           '投資': int(v['合計']), '払戻': int(ret), '収支': int(ret - v['合計']),
+                           '区分': '参考: 前日オッズの仮案(使えないと判断。予想は出していない)', 'オッズ時点': f"前日 {bp.get('オッズ時刻', '')}",
+                           '出典': f'{d}/out/{f} と data/result_2026_payouts.json(払戻は build.py で計算)'})
+        assert sum(b['金額'] for v in bp['結果'].values() for b in v['買い目']) == sum(v['合計'] for v in bp['結果'].values())
+    ref_line = quote_lines(ref, readme, r'^- 参考\(評価に使わない\): 12/5 の仮案', children=False)
+    if ref_line:
+        ex8 =[b['払戻'] for b in o.t['bets'] if b['race_key'] == race and '除外' in b['案']]
+        o.check(race, '仮案(ペリエール除外版)の払戻 案A・B・C(README 買い目の収支)', [16340, 53020, 0], ex8)
+
+    # 判断・状況・ナレッジ
+    for pat, kind in [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- モデル D の採用はユーザー承認待ち', 'モデルの判断'),
+                      (r'^- 採用ルールの判定', 'モデルの判断'), (r'^- 予想・買い目配分案は出していない', '収支'),
+                      (r'^- 読み方: 3つのオッズ時点', '振り返り'), (r'^- モデルの弱点', '振り返り'), (r'^- 当日の要因', '振り返り')]:
+        o.add('notes', [{'race_key': race, '種類': kind, **x} for x in quote_lines(ref, readme, pat)])
+    o.add('notes', [{'race_key': race, '種類': 'ナレッジ', **x} for x in knowledge_items(ref, f'{d}/KNOWLEDGE.md', 'C')])
+
+    win = res.sort_values('着順').iloc[0] if res is not None else None
+    o.add('races', {'race_key': race, 'レース名': conf['レース名'], '年': conf['年'], 'グレード': conf['グレード'],
+                    '開催日': conf['開催日'], '競馬場': conf['競馬場'], 'コース': conf['コース'], 'race_id': conf['race_id'],
+                    '頭数': int(len(res)) if res is not None else None, '状態': '結果確定' if res is not None else '発走前',
+                    '予想': '出さない(ユーザー決定)', '予想の時点': when,
+                    'モデル': 'D(CC データで学習、Plackett-Luce)', 'モデルの扱い': '暫定(ユーザー承認待ち)', '暫定': True,
+                    '1着': win['馬名'] if win is not None else None, '1着_人気': int(win['人気']) if win is not None else None,
+                    '歴代の範囲': f"{int(min(meta))}〜{int(max(meta))}年", '歴代の年数': len(meta),
+                    '検証': '1年除外 2014〜2025年(中京12回)', '人気だけの定義': '市場確率(1/単勝オッズを正規化)そのまま',
+                    'README': readme, '参照': ref, 'コミット': info['コミット']})
+
+
+# ---------------------------------------------------------------- 阪神JF
+def hanshinjf(o, cfg, tmp):
+    race, d = cfg['key'], cfg['dir']
+    info = pick_ref(cfg['refs'], d); ref = info['参照']
+    o.add('sources', {'race_key': race, '種類': 'レースのフォルダ', '参照': ref, 'コミット': info['コミット'],
+                      'ファイル': d + '/', '注記': f"フォルダの最終更新 {info['フォルダの最終更新コミット']}({info['フォルダの最終更新日時']})"})
+    readme = f'{d}/README.md'
+    conf = json.loads(text(ref, f'{d}/config.json'))
+    res = csv(ref, f'{d}/data/hjf_results_2006_2025.csv')
+    ids = csv(ref, f'{d}/data/race_ids.csv')
+    res = res[pd.to_numeric(res['着順'], errors='coerce').notna()]
+    runners = runner_rows(race, res, {'年': '年', '着順': '着順', '枠': '枠', '馬番': '馬番', '馬名': '馬名', '性齢': '性齢',
+                                      '騎手': '騎手', '人気': '人気', '単勝オッズ': '単勝オッズ', '馬場': '馬場', '所属': '所属'})
+    o.add('history_runners', runners)
+    lap = res.groupby('年')['ラップ'].first()
+    def pace_of(s):
+        try:
+            v = [float(x) for x in str(s).split('-')]
+            return round(sum(v[:3]) - sum(v[-3:]), 2) if len(v) >= 6 else None
+        except ValueError:
+            return None
+    meta = {}
+    for _, r in ids.iterrows():
+        y = int(r['年'])
+        meta[y] = {'開催日': r['開催日'], 'race_id': str(r['race_id_netkeiba形式']), '競馬場': r['場'], 'コース': r['コース'],
+                   'レース名': '阪神ジュベナイルフィリーズ', '出典URL': r['結果URL'], '一覧URL': r['G1過去成績URL'],
+                   '本番ペース(前半3F−後半3F)': pace_of(lap.get(y)), '当日の前残り度': None, '当日の内外度': None}
+    o.add('history_races', hist_race_rows(race, runners, meta))
+    src_row(o, race, '歴代の結果(全頭)', ref, f'{d}/data/hjf_results_2006_2025.csv', info, 'JRA 公式。2006〜2025年')
+    src_row(o, race, 'race_id と出典', ref, f'{d}/data/race_ids.csv', info, 'race_id は netkeiba 形式で組んだ値(netkeiba では未照合)')
+
+    # 検証値(コミット済みの出力)。B3 は選ばれたが採用ルールを満たさず不採用。人気だけ = c=1(市場確率そのまま)
+    by = csv(ref, f'{d}/out/eval_by_year.csv'); pr = csv(ref, f'{d}/out/eval_predictions.csv')
+    sm = csv(ref, f'{d}/out/eval_summary.csv')
+    b3 = sm[sm['候補'] == 'B3'].iloc[0]
+    o.check(race, 'B3 選択期間 PL合計(README 表1)', 86.349, round(float(b3['選択PL']), 3))
+    rows = []
+    for y in sorted(by['年'].unique()):
+        g = pr[(pr['候補'] == 'B3') & (pr['年'] == y)].reset_index(drop=True)
+        c1 = pr[(pr['候補'] == 'c=1') & (pr['年'] == y)].set_index('馬番').loc[g['馬番']].reset_index()
+        x = pd.DataFrame({'年': y, '馬名': g['馬名'], '着順数値': g['着順'], '人気': g['人気'], 'p3': g['3着内確率'],
+                          'p3人気だけ': c1['3着内確率'].values,
+                          'PL': float(by[(by['候補'] == 'B3') & (by['年'] == y)]['PL'].iloc[0]),
+                          'PL人気だけ': float(by[(by['候補'] == 'c=1') & (by['年'] == y)]['PL'].iloc[0])})
+        rows.append(x)
+    r = pd.concat(rows, ignore_index=True)
+    bt = backtest_rows(race, r, 'p3', 'p3人気だけ', 'PL', 'PL人気だけ', 'B3 距離・コース経験(採用ルールを満たさず不採用)',
+                       '2006〜2019年は1年除外、2020〜2025年は逐次', f'{d}/out/eval_by_year.csv・eval_predictions.csv(コミット済み)')
+    ll_tot = float(by[by['候補'] == 'B3']['LL3'].sum())
+    ll_mine = sum(b['3着内LL_モデル'] * b['頭数'] for b in bt)
+    o.check(race, 'B3 3着内LL 20年合計(eval_by_year の合計 = 頭数平均×頭数の合計)', round(ll_tot, 2), round(ll_mine, 2),
+            ok=abs(ll_tot - ll_mine) < 0.05, note='頭数平均を小数4桁に丸めているため 0.05 以内で一致とみなす')
+    o.add('backtest', bt)
+    src_row(o, race, '検証値', ref, f'{d}/out/eval_by_year.csv', info)
+
+    # 2026年: 印なし。出走予定馬(確定出馬表があればそれ)
+    files = ls(ref, f'{d}/data')
+    um = sorted(f for f in files if re.match(r'umaban_\d{4}\.csv', f))
+    if um:
+        e = csv(ref, f'{d}/data/{um[-1]}'); when = f'確定出馬表 {um[-1]}'; src = f'{d}/data/{um[-1]}'
+    else:
+        e = csv(ref, f'{d}/data/hjf2026_entries.csv'); when = '特別登録(枠順確定前)'; src = f'{d}/data/hjf2026_entries.csv'
+    for _, h in e.iterrows():
+        o.add('picks', {'race_key': race, '時点': when, '公表': '印は作っていない(ユーザー決定)', '馬番': num(h.get('馬番')),
+                        '馬名': h['馬名'], '印': '', 'モデル順位': None, '人気': None, '単勝オッズ': None, '3着内スコア': None,
+                        '推定勝率%': None, '人気だけ3着内%': None, 'モデル/人気': None, '着順': None, '確定人気': None, '確定単勝': None,
+                        '騎手': h.get('騎手'), '所属': h.get('所属'), '父': h.get('父')})
+    src_row(o, race, '2026年の出走予定馬', ref, src, info)
+
+    for pat, kind in [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- \d{4}-\d\d-\d\d\(統括室の指示\)', '状況'),
+                      (r'^- よって、どの候補も採用ルールを満たさない', 'モデルの判断'), (r'^結論: \*\*不採用', 'モデルの判断'),
+                      (r'^- 事実として記録: M0', 'モデルの判断')]:
+        o.add('notes', [{'race_key': race, '種類': kind, **x} for x in quote_lines(ref, readme, pat)])
+    o.add('notes', [{'race_key': race, '種類': 'ナレッジ', **x} for x in knowledge_items(ref, f'{d}/KNOWLEDGE.md', 'J')])
+
+    o.add('races', {'race_key': race, 'レース名': conf['レース名'], '年': conf['年'], 'グレード': conf['グレード'],
+                    '開催日': conf['開催日'], '競馬場': conf['競馬場'], 'コース': conf['コース'], 'race_id': conf['race_id'],
+                    '頭数': None, '状態': '発走前', '予想': '出さない(ユーザー決定、当面)', '予想の時点': when,
+                    'モデル': 'B3 ほか(事前登録の候補)', 'モデルの扱い': '不採用(採用ルールを満たす候補なし)', '暫定': False,
+                    '1着': None, '1着_人気': None, '歴代の範囲': f"{int(min(meta))}〜{int(max(meta))}年", '歴代の年数': len(meta),
+                    '検証': '2006〜2019年 1年除外+2020〜2025年 逐次', '人気だけの定義': '市場確率(1/単勝オッズを正規化)そのまま(c=1)',
+                    'README': readme, '参照': ref, 'コミット': info['コミット']})
+
+
+def ai_index(o):
+    info = pick_ref(AI_INDEX['refs'], AI_INDEX['dir']); ref = info['参照']
+    outs = ls(ref, AI_INDEX['dir'] + '/out')
+    o.add('sources', {'race_key': 'hanshinjf_2026', '種類': 'AI 指数(AIモデル部)', '参照': ref, 'コミット': info['コミット'],
+                      'ファイル': AI_INDEX['dir'] + '/out/', '注記': ('出力あり: ' + ', '.join(outs)) if outs else '未出力(2026-12-12 20:00 までに出す予定と README に記載)'})
+    st = quote_lines(ref, AI_INDEX['dir'] + '/README.md', r'^- \d{4}-\d\d-\d\d \d\d:\d\d JST', children=False)
+    o.add('notes', [{'race_key': 'hanshinjf_2026', '種類': 'AI 指数の状況', **x} for x in st])
+    return outs
+
+
+# ---------------------------------------------------------------- 出力
+def code_meta():
+    src = open(os.path.abspath(__file__), encoding='utf-8').read()
+    return src
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--check', action='store_true', help='書き出さず検算だけ')
+    A = ap.parse_args()
+    o = Out()
+    tmp = tempfile.mkdtemp(prefix='dash_')
+    try:
+        for cfg in RACES:
+            {'japancup': jc, 'races': races_adapter, 'hanshinjf': hanshinjf}[cfg['adapter']](o, cfg, tmp)
+        ai_index(o)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    # 件数と整合の検算
+    for race in [c['key'] for c in RACES]:
+        hr = [x for x in o.t['history_races'] if x['race_key'] == race]
+        rr = [x for x in o.t['history_runners'] if x['race_key'] == race]
+        n = sum(x['頭数'] for x in hr)
+        n2 = sum(1 for x in rr if pd.notna(pd.to_numeric(x['着順'], errors='coerce')))
+        o.check(race, '歴代: 年ごとの頭数の合計 = 着順のある全頭の行数', n2, n)
+        o.check(race, '歴代: 各年の1着がちょうど1頭', True, all(
+            sum(1 for x in rr if x['年'] == h['年'] and str(x['着順']) == '1') == 1 for h in hr))
+        p = [x for x in o.t['picks'] if x['race_key'] == race and x['推定勝率%'] is not None]
+        if p:
+            o.check(race, '2026年: 推定勝率の合計 ≒ 100', 100.0, round(sum(x['推定勝率%'] for x in p), 1),
+                    ok=abs(sum(x['推定勝率%'] for x in p) - 100) < 0.02, note='表示値(小数3桁)の和')
+        for b in [x for x in o.t['bets'] if x['race_key'] == race]:
+            o.check(race, f"買い目 {b['案']}: 収支 = 払戻 − 投資", b['払戻'] - b['投資'], b['収支'])
+    bad = [c for c in o.t['checks'] if c['結果'] != '一致']
+    print(f"検算 {len(o.t['checks'])} 件、不一致 {len(bad)} 件")
+    for k, v in o.t.items():
+        print(f'  {k}: {len(v)} 行')
+    if bad:
+        raise SystemExit('検算に不一致があるため書き出さない')
+    if A.check:
+        return
+
+    now = datetime.now(JST).isoformat(timespec='seconds')
+    os.makedirs(OUT, exist_ok=True)
+    code = code_meta()
+    refs = sorted({(s['参照'], s['コミット']) for s in o.t['sources']})
+    for k, rows in o.t.items():
+        rows = json.loads(json.dumps(rows, ensure_ascii=False, default=lambda x: x.item() if hasattr(x, 'item') else str(x)))
+        meta = [{'label': '作成', 'value': now},
+                {'label': '読み元(参照@コミット)', 'value': ', '.join(f'{r}@{c}' for r, c in refs)},
+                {'label': 'dashboard/build.py', 'value': code, 'type': 'code', 'lang': 'python'}]
+        with open(os.path.join(OUT, f'{k}.json'), 'w', encoding='utf-8') as f:
+            json.dump({'rows': rows, 'meta': meta}, f, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+    print('書き出し:', OUT)
+
+
+if __name__ == '__main__':
+    main()
