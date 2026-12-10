@@ -38,6 +38,19 @@
   "feats": "base",
   "obj": "binary"
  },
+ "regression+v2": {
+  "best_iter": 187,
+  "a": 3.055547998383367,
+  "sigma": 0.3627793219584313,
+  "Spearman_2022": 0.567227631867293,
+  "NDCG3_2022": 0.5399297533393107,
+  "LL3_2022": 2137.7603529299004,
+  "alpha": 0.1116437884990654,
+  "beta": 0.7507323359306167,
+  "beta_only": 0.8199218749999999,
+  "feats": "v2",
+  "obj": "regression"
+ },
  "chosen_noped": "regression",
- "chosen": "regression"
+ "chosen": "regression+v2"
 }
