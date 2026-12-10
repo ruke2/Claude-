@@ -11,7 +11,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import pandas as pd
 from features import build, load_runs, load_ped, FEATS, FEATS_PED, R
-from train_eval import train
+from train_eval import train, FSET
+from feat_names import name as jname
 from common import softmax_by_race, harville_top3, fit_temperature
 
 name = sys.argv[1]
@@ -19,7 +20,7 @@ E = json.load(open(R + f'data/entries_{name}.json', encoding='utf-8'))
 ch = json.load(open(R + 'out/model_choice.json'))
 ver = sys.argv[3] if len(sys.argv) > 3 else ch['chosen']
 obj = ch[ver]['obj']; it = ch[ver]['best_iter']
-feats = FEATS + FEATS_PED if ch[ver]['feats'] == 'ped' else FEATS
+feats = FSET[ch[ver]['feats']]
 odds_path = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != '-' else None
 runs = load_runs()
 date = E['日付']
@@ -34,7 +35,7 @@ for h in E['出走馬']:
                  '調教師': h.get('調教師', ''), '調教師ID': str(h.get('調教師ID', '')), '馬体重': h.get('馬体重'), '増減': h.get('増減'),
                  '条件_年齢': '2歳'})
 tg = pd.DataFrame(rows)
-f = build(pd.concat([runs, tg], ignore_index=True), load_ped() if ch[ver]['feats'] == 'ped' else None)
+f = build(pd.concat([runs, tg], ignore_index=True), load_ped() if 'ped' in ch[ver]['feats'] else None)
 f['place'] = f['place'].astype('category')
 f['rel'] = np.where(f['fin'] == 1, 3, np.where(f['fin'] == 2, 2, np.where(f['fin'] == 3, 1, 0)))
 tgt = f[f['race_key'] == key].copy()
@@ -54,7 +55,18 @@ tgt['AI3着内率'] = harville_top3(tgt['AI勝率'].values, rk)
 tgt['s'] = s
 tgt['AI指数'] = (50 + 10 * (s - s.mean()) / sig).clip(0, 100)
 tgt['AI順位'] = pd.Series(s, index=tgt.index).rank(ascending=False, method='first').astype(int)
-out = tgt[['馬番', '馬名', 'horse_id', 's', 'AI指数', 'AI順位', 'AI勝率', 'AI3着内率', 'nrun', 'nwin', 'l_finpct', 'l_tdiff', 'best_fig', 'l_agpct', 'jk_rate']].copy()
+# 要因(README 2.10): SHAP 値。出走馬内の平均との差で見る(レース内で共通の部分を除く)
+ct = m2.predict(tgt[feats], pred_contrib=True)[:, :-1]
+ct = ct - ct.mean(axis=0)
+up, dn = [], []
+for row in ct:
+    o = np.argsort(row)
+    up.append('; '.join(f'{jname(feats[j])} {row[j]:+.3f}' for j in o[::-1][:3] if row[j] > 0))
+    dn.append('; '.join(f'{jname(feats[j])} {row[j]:+.3f}' for j in o[:3] if row[j] < 0))
+tgt['押し上げた要因'] = up; tgt['押し下げた要因'] = dn
+assert np.allclose(ct.sum(axis=1), s - s.mean(), atol=1e-6)
+pd.DataFrame(ct, columns=[jname(c) for c in feats], index=tgt['馬名'].values).round(4).to_csv(R + f'out/shap_{name}_{ver.replace("+", "_")}.csv', encoding='utf-8-sig')
+out = tgt[['馬番', '馬名', 'horse_id', 's', 'AI指数', 'AI順位', 'AI勝率', 'AI3着内率', 'nrun', 'nwin', 'l_finpct', 'l_tdiff', 'best_fig', 'l_agpct', 'jk_rate', '押し上げた要因', '押し下げた要因']].copy()
 if odds_path:
     od = pd.read_csv(odds_path)
     out = out.merge(od, on='馬番', how='left')

@@ -66,6 +66,36 @@ def per_run(d):
         keys = list(zip(d.loc[idx, '場'], d.loc[idx, '芝ダ'], d.loc[idx, '距離'], d.loc[idx, '馬場']))
         d.loc[idx, 'base'] = [prev.get(k, np.nan) for k in keys]
     d['fig'] = np.where(d['fin'].notna(), (d['base'] - (d['wintime'] + d['tdiff'])) / d['距離'] * 1000, np.nan)
+    # README 2.10: 馬場差(同じ日・場・芝ダの、基準のあるレース3つ以上の (勝ち時計−基準)/距離×1000 の平均。3未満は0)
+    rr = d.drop_duplicates('race_key')[['race_key', '日付', '場', '芝ダ', '距離', 'base', 'wintime']].copy()
+    rr['dv'] = (rr['wintime'] - rr['base']) / rr['距離'] * 1000
+    gv = rr.dropna(subset=['dv']).groupby(['日付', '場', '芝ダ'])['dv'].agg(['mean', 'count'])
+    gv = gv['mean'].where(gv['count'] >= 3, 0.0)
+    rr['var'] = [gv.get(k, 0.0) for k in zip(rr['日付'], rr['場'], rr['芝ダ'])]
+    # ペース: 前半3F(600m 通過、最初の区間は 距離−200×(区間数−1) m で按分)− 後半3F
+    def pace(lap, dist):
+        try:
+            v = [float(x) for x in str(lap).split('-')]
+        except ValueError:
+            return np.nan, np.nan
+        if len(v) < 4:
+            return np.nan, np.nan
+        seg = [dist - 200 * (len(v) - 1)] + [200] * (len(v) - 1)
+        cd, ct, f3 = 0, 0.0, np.nan
+        for L, t in zip(seg, v):
+            if cd + L >= 600:
+                f3 = ct + t * (600 - cd) / L
+                break
+            cd += L; ct += t
+        return f3 - sum(v[-3:]), sum(v[-3:])
+    lp = d.drop_duplicates('race_key').set_index('race_key')
+    pc = {k: pace(a, b) for k, a, b in zip(lp.index, lp['ラップ'], lp['距離'])}
+    d['var'] = d['race_key'].map(rr.set_index('race_key')['var'])
+    d['figadj'] = d['fig'] + d['var']
+    d['pace'] = d['race_key'].map({k: v[0] for k, v in pc.items()})
+    d['gain'] = np.where(d['fin'].notna(), d['c4pct'] - d['finpct'], np.nan)
+    t2 = d[d['fin'] == 2].groupby('race_key')['tsec'].min()
+    d['winmargin'] = np.where(d['win'] == 1, (d['race_key'].map(t2) - d['tsec']).clip(0, 3), np.nan)
     return d
 
 
@@ -175,8 +205,35 @@ def build(runs, ped=None):
         f[pf + '_finpct'], _ = cum_stat(d, [col], 'finpct')
         f[pf + '_tdiff'], _ = cum_stat(d, [col], 'tdiff')
     f['has_ped'] = d['父'].notna().astype(int)
+    # README 2.10: 前走の内容(v2)
+    f['l_var'] = sh('var'); f['l_figadj'] = sh('figadj'); f['l_pace'] = sh('pace'); f['l_agari'] = sh('agari')
+    f['l_gain'] = sh('gain'); f['l_winmargin'] = sh('winmargin')
+    for c, nm in [('figadj', 'm3_figadj'), ('pace', 'm3_pace'), ('gain', 'm3_gain')]:
+        f[nm] = g[c].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean())
+    f['best_figadj'] = g['figadj'].transform(lambda s: s.shift(1).cummax())
+    f['best_agari'] = g['agari'].transform(lambda s: s.shift(1).cummin())
+    f['best_winmargin'] = g['winmargin'].transform(lambda s: s.shift(1).cummax())
+    d['clv_win'] = d['clv'].where(d['win'] == 1)
+    f['best_clv_win'] = g['clv_win'].transform(lambda s: s.shift(1).cummax())
+    d['fp_op'] = d['finpct'].where(d['clv'] >= 3)
+    f['op_best_finpct'] = g['fp_op'].transform(lambda s: s.shift(1).cummin())
+    d['graded'] = (d['clv'] >= 4).astype(int)
+    f['n_graded'] = g['graded'].cumsum() - d['graded']
+    f['placechange'] = (sh('場') != d['場']).astype(float).where(f['nrun'] > 0)
+    # 相手の強さ: 各走の他馬の、その走の時点の最高補正スピード指数の平均と勝ち上がり済みの割合 → その馬の後の走で使う
+    bfa = f['best_figadj'].values; won = (f['nwin'] > 0).astype(float).values
+    tmp = pd.DataFrame({'rk': d['race_key'].values, 'b': bfa, 'bn': ~np.isnan(bfa), 'w': won})
+    tmp['b0'] = np.nan_to_num(tmp['b'])
+    gr = tmp.groupby('rk')
+    sb, nb, sw, nn = gr['b0'].transform('sum'), gr['bn'].transform('sum'), gr['w'].transform('sum'), gr['w'].transform('size')
+    d['field_fig'] = ((sb - tmp['b0']) / (nb - tmp['bn']).replace(0, np.nan)).values
+    d['field_win'] = ((sw - tmp['w']) / (nn - 1).replace(0, np.nan)).values
+    f['l_field_fig'] = sh('field_fig'); f['l_field_win'] = sh('field_win')
+    f['m3_field_fig'] = g['field_fig'].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean())
+    d['ff_top3'] = d['field_fig'].where(d['top3'] == 1)
+    f['best_top3_field_fig'] = g['ff_top3'].transform(lambda s: s.shift(1).cummax())
     # レース内の相対値
-    for c in ['best_fig', 'l_fig', 'l_tdiff', 'top3rate', 'jk_rate']:
+    for c in ['best_fig', 'l_fig', 'l_tdiff', 'top3rate', 'jk_rate', 'best_figadj', 'l_figadj', 'l_field_fig']:
         gr = f.groupby('race_key')[c]
         f[c + '_z'] = (f[c] - gr.transform('mean')) / gr.transform('std').replace(0, np.nan)
         f[c + '_rk'] = gr.rank(pct=True)
@@ -195,6 +252,9 @@ FEATS = ['turf', 'dist', 'place', 'baba', 'clv', 'n', 'umapos', 'kinryo', 'femal
          'best_tdiff', 'best_agpct', 'best_fin', 'best_fig', 'best_clv_top3',
          'n_sameturf', 'r_sameturf', 'n_distband', 'r_distband', 'n_sameplace', 'r_samedir',
          'jk_rate', 'jk_n', 'tr_rate', 'tr_n'] + [c + s for c in ['best_fig', 'l_fig', 'l_tdiff', 'top3rate', 'jk_rate'] for s in ['_z', '_rk']]
+FEATS_V2 = ['l_var', 'l_figadj', 'm3_figadj', 'best_figadj', 'l_pace', 'm3_pace', 'l_agari', 'best_agari', 'l_gain', 'm3_gain',
+            'l_winmargin', 'best_winmargin', 'l_field_fig', 'l_field_win', 'm3_field_fig', 'best_top3_field_fig',
+            'best_clv_win', 'op_best_finpct', 'n_graded', 'placechange'] + [c + s for c in ['best_figadj', 'l_figadj', 'l_field_fig'] for s in ['_z', '_rk']]
 FEATS_PED = [p + s for p in ['sire', 'bms'] for s in ['_top3', '_n', '_turf_top3', '_finpct', '_tdiff']]
 
 if __name__ == '__main__':

@@ -8,7 +8,8 @@ import pandas as pd
 import lightgbm as lgb
 from sklearn.metrics import roc_auc_score
 from scipy.stats import spearmanr
-from features import FEATS, FEATS_PED, R
+from features import FEATS, FEATS_PED, FEATS_V2, R
+FSET = {'base': FEATS, 'ped': FEATS + FEATS_PED, 'v2': FEATS + FEATS_V2, 'v2ped': FEATS + FEATS_V2 + FEATS_PED}
 from common import softmax_by_race, harville_top3, pl_top3_nll, fit_temperature, fit_combo, logloss
 
 OUT = R + 'out/'
@@ -202,19 +203,23 @@ if __name__ == '__main__':
         b0 = fit_combo(None, np.log(pm), vo['race_key'].values, vo['fin'].values, False)
         return {'best_iter': int(it), 'a': float(a), 'sigma': float(pd.Series(s_va).groupby(rkv).transform(lambda z: z - z.mean()).std()),
                 'Spearman_2022': float(rm['Spearman']), 'NDCG3_2022': float(rm['NDCG@3']), 'LL3_2022': float(logloss(va['y_top3'].values, q).sum()),
-                'alpha': float(ab[0]), 'beta': float(ab[1]), 'beta_only': float(b0[0]), 'feats': 'ped' if feats != FEATS else 'base'}
+                'alpha': float(ab[0]), 'beta': float(ab[1]), 'beta_only': float(b0[0]), 'feats': {tuple(v): k for k, v in FSET.items()}[tuple(feats)]}
 
     choice = {}
     for obj in ['lambdarank', 'regression', 'binary']:
         choice[obj] = tune(obj, FEATS); choice[obj]['obj'] = obj
         print(obj, choice[obj], flush=True)
     best = max(['lambdarank', 'regression'], key=lambda k: choice[k]['Spearman_2022'])
+    # README 2.10: 目的は best に固定し、追加の特徴量(v2)・血統の有無を 2022年の Spearman 平均で選ぶ
+    cands = [best]
+    extra = [('+v2', 'v2')]
     if f['has_ped'].sum() > 0 and '--noped' not in sys.argv:  # 血統の取得が途中のときは --noped で血統あり版を作らない
-        choice[best + '+ped'] = tune(best, FEATS + FEATS_PED); choice[best + '+ped']['obj'] = best
-        print(best + '+ped', choice[best + '+ped'], flush=True)
-        chosen = max([best, best + '+ped'], key=lambda k: choice[k]['Spearman_2022'])
-    else:
-        chosen = best
+        extra += [('+ped', 'ped'), ('+v2+ped', 'v2ped')]
+    for suf, fs in extra:
+        choice[best + suf] = tune(best, FSET[fs]); choice[best + suf]['obj'] = best
+        print(best + suf, choice[best + suf], flush=True)
+        cands.append(best + suf)
+    chosen = max(cands, key=lambda k: choice[k]['Spearman_2022'])
     choice['chosen_noped'] = best
     choice['chosen'] = chosen
     json.dump(choice, open(OUT + 'model_choice.json', 'w'), ensure_ascii=False, indent=1)
@@ -223,7 +228,7 @@ if __name__ == '__main__':
     variants = [k for k in choice if k not in ('chosen', 'chosen_noped')]
     te_o = te[has_odds.loc[te.index].values]
     for v in variants:
-        c = choice[v]; feats = FEATS + FEATS_PED if c['feats'] == 'ped' else FEATS
+        c = choice[v]; feats = FSET[c['feats']]
         m2, _ = train(tr2, c['obj'], rounds=c['best_iter'], feats=feats)
         d = add_probs(te_o, score(m2, te_o, feats), c['a'], (c['alpha'], c['beta']), (c['beta_only'],))
         d['AI指数'] = (50 + 10 * (d['s'] - pd.Series(d['s']).groupby(d['race_key'].values).transform('mean').values) / c['sigma']).clip(0, 100)

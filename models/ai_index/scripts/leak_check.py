@@ -6,10 +6,12 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import pandas as pd
-from features import build, load_runs, FEATS, RESULT_COLS, R
+from features import build, load_runs, load_ped, FEATS, FEATS_V2, FEATS_PED, RESULT_COLS, R
+FEATS = FEATS + FEATS_V2 + FEATS_PED  # README 2.10: 追加の特徴量と血統も含めて点検する
+PED = load_ped()
 
 runs = load_runs()
-full = build(runs)
+full = build(runs, PED)
 full['date'] = pd.to_datetime(full['date'])
 cand = full[(full['season'].between(2023, 2025)) & (full['class'] != '新馬')]['race_key'].unique()
 rng = np.random.default_rng(0)
@@ -30,7 +32,7 @@ for D, keys in dates.groupby(dates).groups.items():
             tgt[c] = tgt[c].where(keep_scr, np.nan) if c == '着順' else np.nan
     tgt.loc[~keep_scr, '着順'] = ''
     trunc = pd.concat([runs[runs['d'] < D], tgt]).drop(columns='d')
-    fb = build(trunc)
+    fb = build(trunc, PED)
     a = full[full['race_key'].isin(keys)].set_index(['race_key', 'horse_id'])[FEATS]
     b = fb[fb['race_key'].isin(keys)].set_index(['race_key', 'horse_id'])[FEATS].loc[a.index]
     for c in FEATS:
