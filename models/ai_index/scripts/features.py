@@ -26,6 +26,14 @@ def tsec(x):
 
 def load_runs():
     d = pd.read_csv(R + 'data/runs_2yo.csv', dtype={'race_key': str, 'horse_id': str, '騎手ID': str, '調教師ID': str})
+    return fill_ids(d)
+
+
+def fill_ids(d):
+    # 結果ページに騎手・調教師のリンクが無い行(短期免許の外国人騎手・地方の騎手など)は、名前(空白を除く)を ID の代わりにする(README 状況欄 12/11)
+    for idc, nc in [('騎手ID', '騎手'), ('調教師ID', '調教師')]:
+        miss = d[idc].isna() | (d[idc].astype(str).isin(['', 'nan']))
+        d.loc[miss & d[nc].notna(), idc] = 'N:' + d.loc[miss & d[nc].notna(), nc].astype(str).str.replace(r'\s+', '', regex=True)
     return d
 
 
