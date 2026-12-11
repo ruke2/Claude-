@@ -1,9 +1,9 @@
 {
  "version": "regression+v2+ped",
  "model": "regression",
- "rounds": 208,
- "a": 3.309017354907248,
- "sigma": 0.35281675682899283,
+ "rounds": 255,
+ "a": 3.2657661733660595,
+ "sigma": 0.35738557700449414,
  "train_rows": 59506,
  "train_max_date": "2026-12-06 00:00:00"
 }
