@@ -36,7 +36,11 @@ RACES = [
     {'key': 'hanshinjf_2026', 'adapter': 'hanshinjf', 'dir': 'races/hanshinjf_2026',
      'refs': ['origin/claude/race-hanshinjf_2026', 'origin/claude/hq', 'HEAD']},
 ]
-AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', 'origin/claude/hq', 'HEAD']}
+AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', 'origin/claude/hq', 'HEAD'],
+            # レースごとに使う出力(先頭から、あるものを使う)。統括室の指示 12/11: 期限版 v2_ped
+            'files': {'hanshinjf_2026': ['ai_index_hjf2026_regression_v2_ped.csv']},
+            # 参考値である旨・人気順を超える情報が確認できていない旨を README から引用する行
+            'quotes': [r'^- 評価\(7章\)では人気順を超える情報は確認できていない', r'^- 結論: 血統と騎手ID の補正を入れても', r'^- 要因は SHAP 値']}
 
 
 # ---------------------------------------------------------------- git
@@ -609,11 +613,48 @@ def hanshinjf(o, cfg, tmp):
 
 def ai_index(o):
     info = pick_ref(AI_INDEX['refs'], AI_INDEX['dir']); ref = info['参照']
-    outs = ls(ref, AI_INDEX['dir'] + '/out')
-    o.add('sources', {'race_key': 'hanshinjf_2026', '種類': 'AI 指数(AIモデル部)', '参照': ref, 'コミット': info['コミット'],
-                      'ファイル': AI_INDEX['dir'] + '/out/', '注記': ('出力あり: ' + ', '.join(outs)) if outs else '未出力(2026-12-12 20:00 までに出す予定と README に記載)'})
-    st = quote_lines(ref, AI_INDEX['dir'] + '/README.md', r'^- \d{4}-\d\d-\d\d \d\d:\d\d JST', children=False)
-    o.add('notes', [{'race_key': 'hanshinjf_2026', '種類': 'AI 指数の状況', **x} for x in st])
+    d = AI_INDEX['dir']
+    outs = ls(ref, d + '/out')
+    for race, cands in AI_INDEX['files'].items():
+        f = next((c for c in cands if c in outs), None)
+        o.add('sources', {'race_key': race, '種類': 'AI 指数(AIモデル部、参考値)', '参照': ref, 'コミット': info['コミット'],
+                          'ファイル': f'{d}/out/{f}' if f else d + '/out/', '注記': '参考値。オッズ・人気は特徴量に入れていない' if f else '未出力'})
+        for pat in AI_INDEX['quotes']:
+            q = quote_lines(ref, d + '/README.md', pat, children=False)
+            o.add('notes', [{'race_key': race, '種類': 'AI 指数の扱い', **x} for x in q[-1:]])
+        rc = next(x for x in o.t['races'] if x['race_key'] == race)
+        if not f:
+            rc['AI指数'] = None
+            continue
+        a = csv(ref, f'{d}/out/{f}')
+        meta_f = f.replace('.csv', '_meta.json')
+        meta = json.loads(text(ref, f'{d}/out/{meta_f}')) if meta_f in outs else {}
+        o.check(race, 'AI勝率の合計 = 1', 1.0, round(float(a['AI勝率'].sum()), 6), ok=abs(a['AI勝率'].sum() - 1) < 1e-6)
+        o.check(race, 'AI3着内率の合計 = 3', 3.0, round(float(a['AI3着内率'].sum()), 6), ok=abs(a['AI3着内率'].sum() - 3) < 1e-6)
+        p = [x for x in o.t['picks'] if x['race_key'] == race]
+        by = {x['馬名']: x for x in p}
+        o.check(race, 'AI 指数の馬名が出走表と一致', sorted(by), sorted(a['馬名']))
+        bad = [h['馬名'] for _, h in a.iterrows() if h['馬名'] in by and by[h['馬名']].get('馬番') is not None and int(by[h['馬名']]['馬番']) != int(h['馬番'])]
+        o.check(race, 'AI 指数の馬番が出走表と一致', [], bad)
+        for _, h in a.iterrows():
+            x = by.get(h['馬名'])
+            if x is None:
+                continue
+            x.update({'AI指数': round(float(h['AI指数']), 1), 'AI順位': int(h['AI順位']),
+                      'AI勝率%': round(float(h['AI勝率']) * 100, 2), 'AI3着内率%': round(float(h['AI3着内率']) * 100, 2),
+                      '押し上げた要因': h['押し上げた要因'], '押し下げた要因': h['押し下げた要因']})
+        rc['AI指数'] = f'{d}/out/{f}'
+        rc['AI指数の版'] = meta.get('version')
+        rc['AI指数の学習データ'] = f"{meta.get('train_rows')}頭(〜{str(meta.get('train_max_date', ''))[:10]})" if meta else None
+        top = a.sort_values('AI順位').iloc[0]
+        rc['AI1位'] = top['馬名']
+        fin = [x for x in p if x.get('着順') is not None]
+        if fin:
+            t3 = [x['馬名'] for x in sorted(fin, key=lambda x: x['着順'])[:3]]
+            rc['AI上位8頭の3着内'] = sum(1 for x in p if x.get('AI順位') and x['AI順位'] <= 8 and x['馬名'] in t3)
+            rc['AI1位の着順'] = by[top['馬名']].get('着順')
+        else:
+            rc['AI上位8頭の3着内'] = None; rc['AI1位の着順'] = None
     return outs
 
 

@@ -60,6 +60,17 @@
 .kd .hbar .track{position:relative;height:14px}
 .kd .hbar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0}
 .kd .hbar .n{text-align:right}
+.kd .ai-list{display:grid;grid-template-columns:2.2em minmax(7em,11em) minmax(0,1fr) 3.4em;gap:2px 10px;align-items:center;font-variant-numeric:tabular-nums}
+.kd .ai-list .hd{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.kd .ai-list .rk{text-align:right;color:var(--color-fg-muted)}
+.kd .ai-list .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kd .ai-list .val{text-align:right}
+.kd .ai-list .why{grid-column:2 / -1;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);padding-bottom:8px;border-bottom:1px solid var(--color-border-line);margin-bottom:6px}
+.kd .ai-list .why b{font-weight:var(--cds-font-weight-medium);color:var(--color-fg)}
+.kd .ai-track{position:relative;height:16px}
+.kd .ai-track .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--cds-chart-reference)}
+.kd .ai-track .bar{position:absolute;top:2px;bottom:2px}
+@media(max-width:520px){.kd .ai-list{grid-template-columns:1.8em minmax(0,1fr) minmax(0,0.9fr) 3em}}
 </style>
 
 <div class="kd">
@@ -97,9 +108,16 @@
       <div class="tile"><span class="k">歴代の1番人気の勝率</span><b data-draw="t-fav" data-source="fav_stats" data-field="1番人気の勝率%">—</b><span class="s" data-draw="t-fav-s">—</span></div>
     </div>
 
+    <div class="block" id="ai-index">
+      <h2>AI 指数(参考値)</h2>
+      <p class="cap">AIモデル部の AI 指数。オッズ・人気を入れずに、過去の成績・血統・騎手などから出した指数で、50 が出走馬の平均。棒は 50 からの差。要因は、その馬の指数を押し上げた・押し下げた項目の上位3つ(SHAP 値、単位はスコア。因果ではない)。</p>
+      <div data-draw="ai-note"></div>
+      <div class="ai-list" data-draw="ai-list" data-source="picks"></div>
+    </div>
+
     <div class="block" id="rank-flow">
       <h2>人気・モデルの順位と実際の着順</h2>
-      <p class="cap">各馬を、左から 人気の順位 → モデルの順位 → 着順 の位置に置いて線で結んだ図。色の線が実際の1〜3着。線が平行なら、モデルは人気順をなぞっている。</p>
+      <p class="cap">各馬を、左から 人気の順位 → モデルの順位(AI 指数があれば AI 順位)→ 着順 の位置に置いて線で結んだ図。色の線が実際の1〜3着。線が平行なら、その順位は人気順をなぞっている。</p>
       <div class="legend"><span><i class="sw" data-draw="c0sw"></i>実際の1〜3着</span><span><i class="sw" style="background:var(--cds-chart-muted)"></i>4着以下</span></div>
       <div class="chart" data-draw="flow" data-source="picks"></div>
     </div>
@@ -133,7 +151,7 @@
         <summary>今年の予想と結果の表</summary>
         <p class="cap" data-draw="picks-cap">—</p>
         <div class="scroll"><table data-source="picks" data-row-key="race_key,馬名">
-          <thead><tr><th data-field="印">印</th><th class="n" data-field="モデル順位">モデル順位</th><th class="n" data-field="馬番">馬番</th><th data-field="馬名">馬名</th><th class="n" data-field="人気">人気</th><th class="n" data-field="単勝オッズ">単勝</th><th class="n" data-field="3着内スコア">3着内スコア</th><th class="n" data-field="推定勝率%">推定勝率%</th><th class="n" data-field="人気だけ3着内%">人気だけ3着内%</th><th class="n" data-field="着順">着順</th></tr></thead>
+          <thead><tr><th data-field="印">印</th><th class="n" data-field="モデル順位">モデル順位</th><th class="n" data-field="馬番">馬番</th><th data-field="馬名">馬名</th><th class="n" data-field="人気">人気</th><th class="n" data-field="単勝オッズ">単勝</th><th class="n" data-field="3着内スコア">3着内スコア</th><th class="n" data-field="推定勝率%">推定勝率%</th><th class="n" data-field="人気だけ3着内%">人気だけ3着内%</th><th class="n" data-field="AI順位">AI順位</th><th class="n" data-field="AI指数">AI指数</th><th class="n" data-field="着順">着順</th></tr></thead>
           <tbody data-draw="picks-body"></tbody>
         </table></div>
       </details>
@@ -243,6 +261,9 @@
     const k = dash.params().race || '';
     document.querySelectorAll('#view-top').forEach((e) => { e.hidden = !!k; });
     document.querySelectorAll('#view-race').forEach((e) => { e.hidden = !k; });
+    const pk = dash.data('picks');
+    const hasAI = pk.status === 'ok' && pk.data.some((r) => r.race_key === k && r['AI指数'] != null);
+    document.querySelectorAll('#ai-index').forEach((e) => { e.hidden = !hasAI; });
   };
   dash.onData(sync);
   document.querySelectorAll('#back').forEach((b) => b.addEventListener('click', () => { dash.setParams({race: null}); window.scrollTo({top: 0}); }));
@@ -299,6 +320,12 @@
         const bb = document.createElement('b'); bb.textContent = `${x['モデル上位8頭の3着内']}/3`;
         const s = document.createElement('span'); s.textContent = `モデル上位8頭に入った3着内。モデル1位 ${x['モデル1位']} は ${fmt(x['モデル1位の着順'])}着`;
         v.append(bb, s);
+      } else if (x['AI上位8頭の3着内'] != null) {
+        const bb = document.createElement('b'); bb.textContent = `${x['AI上位8頭の3着内']}/3`;
+        const s = document.createElement('span'); s.textContent = `AI 指数(参考値)上位8頭に入った3着内。AI 1位 ${x['AI1位']} は ${fmt(x['AI1位の着順'])}着`;
+        v.append(bb, s);
+      } else if (x['AI1位']) {
+        v.textContent = `印は作っていない。AI 指数(参考値)の1位は ${x['AI1位']}`;
       } else {
         v.textContent = 'モデルの順位はまだ無い(印は作っていない)';
       }
@@ -353,25 +380,68 @@
   dash.draw('t-fav', (el) => { const f = (rows('fav_stats') || []).find((r) => r.race_key === key()); el.textContent = f ? fmt(f['1番人気の勝率%'], 1) + '%' : '—'; });
   dash.draw('t-fav-s', (el) => { const f = (rows('fav_stats') || []).find((r) => r.race_key === key()); el.textContent = f ? `${f['期間']}(${f['年数']}回)、3着内率 ${fmt(f['1番人気の3着内率%'], 1)}%` : '—'; });
 
+  // AI 指数(参考値)
+  dash.draw('ai-note', (el) => {
+    el.replaceChildren();
+    const x = race();
+    const q = (rows('notes') || []).filter((r) => r.race_key === key() && r['種類'] === 'AI 指数の扱い');
+    if (!x || !x['AI指数']) return;
+    const d = document.createElement('div'); d.className = 'banner';
+    const t = document.createElement('div');
+    t.textContent = `参考値。AIモデル部の評価では、人気順を超える情報は確認できていない。予想(印)として出したものではない。版 ${x['AI指数の版'] || ''}、学習 ${x['AI指数の学習データ'] || ''}。`;
+    d.appendChild(t);
+    for (const r of q.slice(0, 2)) { const c = document.createElement('div'); c.className = 'cap'; c.style.margin = '4px 0 0'; c.textContent = `原文: ${r['本文'].replace(/^- /, '')}(${r['出典']})`; d.appendChild(c); }
+    el.appendChild(d);
+  });
+  dash.draw('ai-list', (el) => {
+    el.replaceChildren();
+    const p = picksFor().filter((r) => r['AI指数'] != null).sort((a, b) => a['AI順位'] - b['AI順位']);
+    if (!p.length) return;
+    const hasFin = p.some((r) => r['着順'] != null);
+    for (const t of ['AI順位', '馬名', '50 からの差', 'AI指数']) { const h = document.createElement('span'); h.className = 'hd'; h.textContent = t; el.appendChild(h); }
+    const span = Math.max(10, d3.max(p, (r) => Math.abs(r['AI指数'] - 50)));
+    for (const r of p) {
+      const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = r['AI順位'];
+      const nm = document.createElement('span'); nm.className = 'nm';
+      nm.textContent = `${r['馬番'] != null ? r['馬番'] + ' ' : ''}${r['馬名']}${hasFin && r['着順'] != null ? `(${r['着順']}着)` : ''}`;
+      if (FIN(r['着順'])) nm.style.fontWeight = '600';
+      const tr = document.createElement('div'); tr.className = 'ai-track';
+      const mid = document.createElement('div'); mid.className = 'mid';
+      const bar = document.createElement('div'); bar.className = 'bar';
+      const dv = r['AI指数'] - 50, w = Math.abs(dv) / span * 50;
+      bar.style.left = (dv >= 0 ? 50 : 50 - w) + '%'; bar.style.width = w + '%';
+      bar.style.background = dv >= 0 ? dash.colors[0] : 'var(--cds-chart-muted)';
+      bar.style.borderRadius = dv >= 0 ? '0 4px 4px 0' : '4px 0 0 4px';
+      tr.append(bar, mid);
+      const v = document.createElement('span'); v.className = 'val'; v.textContent = fmt(r['AI指数'], 1);
+      const why = document.createElement('div'); why.className = 'why';
+      const up = document.createElement('div'); const ub = document.createElement('b'); ub.textContent = '押し上げ: '; up.append(ub, String(r['押し上げた要因'] || '—').split('; ').join('、'));
+      const dn = document.createElement('div'); const db = document.createElement('b'); db.textContent = '押し下げ: '; dn.append(db, String(r['押し下げた要因'] || '—').split('; ').join('、'));
+      const pr = document.createElement('div'); pr.textContent = `AI勝率 ${fmt(r['AI勝率%'], 1)}%・AI3着内率 ${fmt(r['AI3着内率%'], 1)}%`;
+      why.append(pr, up, dn);
+      el.append(rk, nm, tr, v, why);
+    }
+  });
+
   // 人気 → モデル → 着順 の順位の流れ
   dash.draw('flow', (el) => {
     el.replaceChildren();
     const p = picksFor();
-    const hasModel = p.some((r) => r['モデル順位'] != null), hasFin = p.some((r) => r['着順'] != null);
-    if (!p.length || !hasModel) {
+    const val = (d, f) => (f === '人気' ? (d['人気'] ?? d['確定人気']) : d[f]);
+    const cols = [['人気', '人気'], ['モデル順位', 'モデルの順位'], ['AI順位', 'AI順位'], ['着順', '着順']].filter(([f]) => p.some((r) => val(r, f) != null));
+    if (!p.length || cols.length < 2) {
       el.style.minHeight = '0';
       const m = document.createElement('p'); m.className = 'banner';
-      m.textContent = dash.data('picks').status === 'error' ? '予想データの読み込みに失敗した。' : 'このレースはモデルの順位(印)を作っていないため、この図は無い。出走予定馬は 詳細 の表にある。';
+      m.textContent = dash.data('picks').status === 'error' ? '予想データの読み込みに失敗した。' : '比べる順位(人気・モデル・AI・着順)が2つ以上そろっていないため、この図はまだ無い。オッズや結果が出たら表示する。';
       el.appendChild(m); return;
     }
-    const cols = [['人気', '人気'], ['モデル順位', 'モデルの順位'], ...(hasFin ? [['着順', '着順']] : [])];
     const n = p.length, W = el.clientWidth, rowH = 21, nameW = 14 + 12.5 * d3.max(p, (d) => String(d['馬名']).length + (d['印'] ? 2 : 0));
     const M = {t: 30, b: 8, l: 34, r: nameW + 10};
     const H = M.t + M.b + rowH * (n - 1) + 6; el.style.minHeight = H + 'px';
     const x = (i) => M.l + i * (W - M.l - M.r) / (cols.length - 1);
     const y = (v) => M.t + (v - 1) * rowH;
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
-      .attr('aria-label', '各馬の人気の順位、モデルの順位、実際の着順を線で結んだ図');
+      .attr('aria-label', '各馬の人気・モデル・AI の順位と実際の着順を線で結んだ図');
     cols.forEach(([, lab], i) => svg.append('text').attr('x', x(i)).attr('y', 14).attr('text-anchor', 'middle').attr('class', 'strong').text(lab));
     for (let v = 1; v <= n; v++) svg.append('text').attr('x', M.l - 10).attr('y', y(v) + 4).attr('text-anchor', 'end').text(v);
     const data = [...p].sort((a, b) => (FIN(b['着順']) ? 1 : 0) - (FIN(a['着順']) ? 1 : 0));
@@ -379,15 +449,15 @@
     const color = (d) => (FIN(d['着順']) ? dash.colors[0] : 'var(--cds-chart-muted)');
     const g = svg.selectAll('g.h').data(data).join('g').attr('class', 'h');
     g.append('path').attr('fill', 'none').attr('stroke-width', (d) => (FIN(d['着順']) ? 2.5 : 1.5)).style('stroke', color)
-      .attr('d', (d) => d3.line()(cols.map(([f], i) => [x(i), y(d[f] ?? n)])));
-    cols.forEach(([f], i) => g.append('circle').attr('cx', x(i)).attr('cy', (d) => y(d[f] ?? n)).attr('r', (d) => (FIN(d['着順']) ? 5 : 3.5))
+      .attr('d', (d) => d3.line()(cols.map(([f], i) => [x(i), y(val(d, f) ?? n)])));
+    cols.forEach(([f], i) => g.append('circle').attr('cx', x(i)).attr('cy', (d) => y(val(d, f) ?? n)).attr('r', (d) => (FIN(d['着順']) ? 5 : 3.5))
       .style('fill', color).style('stroke', 'var(--color-bg)').attr('stroke-width', 2));
     const last = cols[cols.length - 1][0];
-    g.append('text').attr('x', x(cols.length - 1) + 10).attr('y', (d) => y(d[last] ?? n) + 4)
+    g.append('text').attr('x', x(cols.length - 1) + 10).attr('y', (d) => y(val(d, last) ?? n) + 4)
       .attr('class', (d) => (FIN(d['着順']) ? 'strong' : null))
       .text((d) => `${d['印'] ? d['印'] + ' ' : ''}${d['馬名']}`);
-    g.append('rect').attr('x', 0).attr('width', W).attr('y', (d) => y(d[last] ?? n) - rowH / 2).attr('height', rowH).attr('fill', 'transparent')
-      .on('mousemove', (ev, d) => KD.showTip(el, tip, ev, `${d['馬名']}: ${d['人気']}番人気 → モデル${d['モデル順位']}位${d['着順'] != null ? ' → ' + d['着順'] + '着' : ''}・モデル3着内 ${fmt(d['3着内スコア'], 1)}% / 人気 ${fmt(d['人気だけ3着内%'], 1)}%`))
+    g.append('rect').attr('x', 0).attr('width', W).attr('y', (d) => y(val(d, last) ?? n) - rowH / 2).attr('height', rowH).attr('fill', 'transparent')
+      .on('mousemove', (ev, d) => KD.showTip(el, tip, ev, d['馬名'] + ': ' + cols.map(([f, lab]) => `${lab} ${fmt(val(d, f))}`).join(' → ') + (d['3着内スコア'] != null ? `・モデル3着内 ${fmt(d['3着内スコア'], 1)}%` : '') + (d['AI指数'] != null ? `・AI指数 ${fmt(d['AI指数'], 1)}` : '')))
       .on('mouseleave', () => { tip.hidden = true; });
   });
 
@@ -472,7 +542,7 @@
   // ---------- 詳細(折りたたみ)
   dash.draw('decision', (el) => {
     el.replaceChildren();
-    const want = ['判断', '予想の記録', 'モデルの判断', '状況', 'AI 指数の状況', '買い目の記録'];
+    const want = ['判断', '予想の記録', 'モデルの判断', 'AI 指数の扱い', '状況', 'AI 指数の状況', '買い目の記録'];
     const n = (rows('notes') || []).filter((r) => r.race_key === key() && want.includes(r['種類'])).sort((a, b) => want.indexOf(a['種類']) - want.indexOf(b['種類']));
     for (const r of n) {
       const q = document.createElement('div'); q.className = 'quote' + (r['種類'] === '判断' ? ' key' : '');
@@ -490,7 +560,7 @@
       const tr = document.createElement('tr'); tr.dataset.key = enc(r.race_key) + ',' + enc(r['馬名']);
       if (FIN(r['着順'])) tr.className = 'top3';
       td(tr, r['印'] || ''); td(tr, r['モデル順位'], 'n'); td(tr, r['馬番'], 'n'); td(tr, r['馬名']); td(tr, r['人気'], 'n');
-      td(tr, r['単勝オッズ'], 'n', 1); td(tr, r['3着内スコア'], 'n', 1); td(tr, r['推定勝率%'], 'n', 1); td(tr, r['人気だけ3着内%'], 'n', 1); td(tr, r['着順'], 'n');
+      td(tr, r['単勝オッズ'], 'n', 1); td(tr, r['3着内スコア'], 'n', 1); td(tr, r['推定勝率%'], 'n', 1); td(tr, r['人気だけ3着内%'], 'n', 1); td(tr, r['AI順位'], 'n'); td(tr, r['AI指数'], 'n', 1); td(tr, r['着順'], 'n');
       el.appendChild(tr);
     }
   });
@@ -535,7 +605,7 @@
   });
   dash.draw('memo', (el) => {
     el.replaceChildren();
-    const skip = ['判断', '予想の記録', 'モデルの判断', '状況', 'AI 指数の状況', '買い目の記録'];
+    const skip = ['判断', '予想の記録', 'モデルの判断', 'AI 指数の扱い', '状況', 'AI 指数の状況', '買い目の記録'];
     const n = (rows('notes') || []).filter((r) => r.race_key === key() && !skip.includes(r['種類']));
     for (const r of n) {
       const q = document.createElement('div'); q.className = 'quote';
