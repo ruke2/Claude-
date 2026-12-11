@@ -51,6 +51,32 @@
   "feats": "v2",
   "obj": "regression"
  },
+ "regression+ped": {
+  "best_iter": 189,
+  "a": 3.0700276878178965,
+  "sigma": 0.35876290601969985,
+  "Spearman_2022": 0.5606132682866818,
+  "NDCG3_2022": 0.5353168733362785,
+  "LL3_2022": 2143.2893595471724,
+  "alpha": 0.09365934457659321,
+  "beta": 0.7624010556740353,
+  "beta_only": 0.8199218749999999,
+  "feats": "ped",
+  "obj": "regression"
+ },
+ "regression+v2+ped": {
+  "best_iter": 208,
+  "a": 3.1408922871382843,
+  "sigma": 0.3618876836607604,
+  "Spearman_2022": 0.568877984348297,
+  "NDCG3_2022": 0.5469166270543583,
+  "LL3_2022": 2127.308290118872,
+  "alpha": 0.14684089720031893,
+  "beta": 0.7275184901480638,
+  "beta_only": 0.8199218749999999,
+  "feats": "v2ped",
+  "obj": "regression"
+ },
  "chosen_noped": "regression",
- "chosen": "regression+v2"
+ "chosen": "regression+v2+ped"
 }
