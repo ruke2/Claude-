@@ -200,7 +200,7 @@ def num(x):
 class Out:
     def __init__(self):
         self.t = {k: [] for k in ['races', 'picks', 'history_races', 'history_runners', 'backtest',
-                                  'live_eval', 'bets', 'notes', 'sources', 'checks']}
+                                  'live_eval', 'bets', 'notes', 'sources', 'checks', 'ai_eval']}
 
     def add(self, k, rows):
         self.t[k].extend(rows if isinstance(rows, list) else [rows])
@@ -648,6 +648,18 @@ def ai_index(o):
         rc['AI指数の学習データ'] = f"{meta.get('train_rows')}頭(〜{str(meta.get('train_max_date', ''))[:10]})" if meta else None
         top = a.sort_values('AI順位').iloc[0]
         rc['AI1位'] = top['馬名']
+        # AI 指数の評価(2023〜2025年、AIモデル部の out/eval_rank.csv)。この版と人気順の行だけ
+        if 'eval_rank.csv' in outs and meta.get('version'):
+            ev = csv(ref, f'{d}/out/eval_rank.csv')
+            ev = ev[ev['model'].isin([meta['version'], '人気順'])]
+            for _, e in ev.iterrows():
+                o.add('ai_eval', {'race_key': race, '並び': 'AI 指数' if e['model'] != '人気順' else '人気順', 'model': e['model'],
+                                  '対象': e['対象'], 'レース数': int(e['レース数']), '順位相関(Spearman)': round(float(e['Spearman']), 4),
+                                  '1位の勝率%': round(float(e['1位の勝率']) * 100, 1), '1位の3着内率%': round(float(e['1位の3着内率']) * 100, 1),
+                                  '期間': '2023〜2025年', '出典': f'{d}/out/eval_rank.csv(README 7.2)'})
+            sel = [x for x in o.t['ai_eval'] if x['race_key'] == race and x['対象'] == '芝(主)' and x['並び'] == 'AI 指数']
+            o.check(race, 'AI 評価 芝(主) Spearman(README 7.2 の 0.6043)', 0.6043, sel[0]['順位相関(Spearman)'] if sel else None)
+            src_row(o, race, 'AI 指数の評価(2023〜2025年)', ref, f'{d}/out/eval_rank.csv', info)
         fin = [x for x in p if x.get('着順') is not None]
         if fin:
             t3 = [x['馬名'] for x in sorted(fin, key=lambda x: x['着順'])[:3]]
@@ -699,6 +711,21 @@ def main():
         rc['事後PL_人気だけ'] = po[0]['PL'] if po else None
         if mo and po:
             o.check(race, '一覧用の事後PL(確定オッズ)の行が1つに決まる', True, len(po) == 1)
+
+    # 検証値の大きさの目安: 1年あたりの平均差と、年単位ブートストラップ(2万回、シード0)で合計が負になる割合
+    for rc in o.t['races']:
+        race = rc['race_key']
+        diff = np.array([x['PL差(モデル−人気)'] for x in o.t['backtest'] if x['race_key'] == race])
+        rng = np.random.default_rng(0)
+        bs = diff[rng.integers(0, len(diff), size=(20000, len(diff)))].sum(axis=1)
+        rc['検証_年数'] = int(len(diff)); rc['検証_PL差合計'] = round(float(diff.sum()), 3)
+        rc['検証_年平均差'] = round(float(diff.mean()), 3); rc['検証_負になる割合'] = round(float((bs < 0).mean()), 3)
+        rc['検証_モデルが良かった年'] = int((diff < 0).sum())
+        rc['検証_モデル'] = next(x['モデル'] for x in o.t['backtest'] if x['race_key'] == race)
+    for race, exp in [('hanshinjf_2026', 0.517), ('championscup_2026', 0.76)]:
+        got = next(x['検証_負になる割合'] for x in o.t['races'] if x['race_key'] == race)
+        o.check(race, 'ブートストラップで合計が負になる割合(README の値と ±0.02)', exp, got, ok=abs(got - exp) <= 0.02,
+                note='乱数の作り方が違うため小さな差はありうる')
 
     # 件数と整合の検算
     for race in [c['key'] for c in RACES]:
