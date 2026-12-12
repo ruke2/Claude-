@@ -68,7 +68,7 @@ fc = ['race_key', '馬番', 'horse_id', 'nrun', 'nwin', 'distdiff', 'l_dist', 'c
 d = pred.merge(feat[fc], on=['race_key', '馬番'], how='left', validate='1:1')
 assert d['nrun'].notna().all(), '特徴量の結合に失敗'
 # 結果ページの補助(対象レースの事後情報: ペース・勝ち馬の4角位置・前走の人気)
-r = runs.copy()
+r = runs[~runs["着順"].astype(str).str.contains("取消|除外")].copy()  # 取消・除外は前走に数えない(監査 L-8)
 r['fin'] = pd.to_numeric(r['着順'], errors='coerce')
 r = r.sort_values(['horse_id', '日付', 'race_key'])
 r['人気'] = pd.to_numeric(r['人気'], errors='coerce'); r['単勝オッズ'] = pd.to_numeric(r['単勝オッズ'], errors='coerce')
