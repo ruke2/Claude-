@@ -4,6 +4,8 @@
   nrun 出走数, nwin 勝ち数, interval 間隔日数, distdiff 距離の変化(m), first_surface 今回の芝ダが初めて(1/0),
   jk_rate 騎手の3着内率, l_pop 前走の人気(参考), l_finpct 前走の着順率, pop 今回の人気, ai_rank, pop_rank
 新しい型は LEDGER.md に根拠を書いてから、ここに足す。
+注意: pop_rank(今回の人気)を条件にする型(E-001・E-002・E-010)は、オッズが出た後(発走前)にしか当てはまらない。
+R-001・R-005 は事後に分かる状況(ペース・勝ち馬の位置)なので、レース後の分析にだけ使う。
 """
 RULES = [
     ('E-001', '本命の過小評価(人気1〜3位を AI が4位以下)', 'AI過小', lambda h: h.get('pop_rank', 99) <= 3 and h.get('ai_rank', 0) >= 4),
