@@ -71,7 +71,7 @@ sp_pop = spearmanr(-d['pop'], -d['fin_r']).statistic
 ai_top3 = int((d.nsmallest(3, 'ai_rank')['fin_r'] <= 3).sum()); pop_top3 = int((d.nsmallest(3, 'pop_rank')['fin_r'] <= 3).sum())
 # 確率の指標(README 9章: 順位と確率を必ず並べる)。上位3着 PL 負対数尤度(勝率から)と3着内対数損失(3着内率から)
 def pl3(p):
-    o = d.assign(_p=p).sort_values('fin_r'); used = 0.0; t = 0.0
+    o = d.assign(_p=p).sort_values('fin_r', kind='stable'); used = 0.0; t = 0.0
     for v in o['_p'].values[:3]:
         t -= np.log(max(v, 1e-12) / max(1 - used, 1e-12)); used += v
     return t
