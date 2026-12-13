@@ -298,6 +298,7 @@
 2. 出走表で entries を更新する:
    - 当日の実際の馬体重がある場合: `python3 -I scripts/update_entries.py hjf2026 <出走表CSV>`
    - 馬体重がまだ無い場合(期限版): `python3 -I scripts/update_entries.py hjf2026 <出走表CSV> --bwlast`(前走の馬体重で埋め、増減は 0 と仮定)
+   - 入力の検査(2026-12-13 追加): 入力の馬名・馬番を基準(--ref の出馬表 CSV、無ければ確定済みの entries の馬番)と全頭照合し、重複・足りない馬・余分な馬・馬番の不一致・馬番の無い馬体重が1つでもあれば、何も書き換えずに止める(終了コード1、不一致を全部表示)。出走取消は --scratch 馬名,馬名 で外す。当日は `--ref races/hanshinjf_2026/data/umaban_1211.csv` を付けることを勧める。
    - 出力の各行(枠・馬番・馬名・騎手・騎手ID・馬体重・増減・由来)を目で確認する。騎手ID が空の騎手は、2歳戦の騎乗が無い騎手。
 3. AI 指数を計算する(約10分): `python3 -I scripts/predict_race.py hjf2026 - regression+v2+ped`
    - 出力: out/ai_index_hjf2026_regression_v2_ped.csv(AI指数・AI順位・AI勝率・AI3着内率・押し上げた要因・押し下げた要因)、out/ai_index_hjf2026_regression_v2_ped_meta.json、out/shap_hjf2026_regression_v2_ped.csv。
