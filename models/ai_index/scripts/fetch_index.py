@@ -10,6 +10,9 @@ import jra_get as j
 
 nf = lambda s: unicodedata.normalize('NFKC', s or '').strip()
 TODAY = datetime.date.today().strftime('%Y%m%d')
+# --through-today: 当日の分も入れる(結果が出た夜に回す。12/13〜 の追加取得用)。直近10日の開催日ページは取り直す(当日はオッズのリンクがまだ無いことがある)(途中で取ったページを使わない)
+THROUGH = '--through-today' in sys.argv
+RECENT = (datetime.date.today() - datetime.timedelta(days=10)).strftime('%Y%m%d')
 
 
 def build(y):
@@ -33,9 +36,9 @@ def build(y):
         for cn_day, kaisai in days:
             core = cn_day.split('/')[0]
             date = core[-8:]
-            if date >= TODAY or not date.startswith(ym):
+            if (date > TODAY if THROUGH else date >= TODAY) or not date.startswith(ym):
                 continue
-            dt = j.read(j.post('/JRADB/accessS.html', cn_day, f'day_{core}.html'))
+            dt = j.read(j.post('/JRADB/accessS.html', cn_day, f'day_{core}.html', force=(date >= RECENT)))
             for tr in re.findall(r'<tr>(.*?)</tr>', dt, flags=re.S):
                 m = re.search(r'accessS\.html\?CNAME=(pw01sde\d+/[0-9A-F]{2})', tr)
                 if not m:
@@ -66,7 +69,7 @@ def build(y):
 
 
 if __name__ == '__main__':
-    for y in map(int, sys.argv[1:]):
+    for y in [int(a) for a in sys.argv[1:] if a.isdigit()]:
         rs = build(y)
         from collections import Counter
         print(y, len(rs), Counter(r['区分'] for r in rs))
