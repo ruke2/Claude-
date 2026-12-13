@@ -109,7 +109,7 @@
 
     <div class="tiles">
       <div class="tile"><span class="k">1〜3着(人気)</span><b class="t" data-draw="t-top3">—</b></div>
-      <div class="tile"><span class="k">モデル上位8頭に入った3着内</span><b data-draw="t-top8" data-source="races" data-field="モデル上位8頭の3着内">—</b><span class="s" data-draw="t-top8-s">—</span></div>
+      <div class="tile"><span class="k" data-draw="t-top8-k">モデル上位8頭に入った3着内</span><b data-draw="t-top8">—</b><span class="s" data-draw="t-top8-s">—</span></div>
       <div class="tile"><span class="k">事後の当てはまり(PL、小さいほど良い)</span><b class="t" data-draw="t-pl">—</b><span class="s" data-draw="t-pl-s">—</span></div>
       <div class="tile"><span class="k">歴代の1番人気の勝率</span><b data-draw="t-fav" data-source="fav_stats" data-field="1番人気の勝率%">—</b><span class="s" data-draw="t-fav-s">—</span></div>
     </div>
@@ -381,15 +381,25 @@
     const t = picksFor().filter((p) => FIN(p['着順'])).sort((a, b) => a['着順'] - b['着順']);
     el.textContent = t.length ? t.map((p) => `${p['馬名']}(${p['確定人気']})`).join('・') : 'まだ無い';
   });
-  dash.draw('t-top8', (el) => { const x = race(); el.textContent = x && x['モデル上位8頭の3着内'] != null ? `${x['モデル上位8頭の3着内']}/3` : '—'; });
-  dash.draw('t-top8-s', (el) => { const x = race(); el.textContent = x && x['モデル1位'] && x['モデル1位の着順'] != null ? `モデル1位 ${x['モデル1位']} は ${x['モデル1位の着順']}着` : '結果またはモデルの順位が無い'; });
+  const useAI = (x) => x && x['モデル上位8頭の3着内'] == null && x['AI上位8頭の3着内'] != null;
+  dash.draw('t-top8-k', (el) => { el.textContent = useAI(race()) ? 'AI 指数(参考値)上位8頭に入った3着内' : 'モデル上位8頭に入った3着内'; });
+  dash.draw('t-top8', (el) => {
+    const x = race(); const f = useAI(x) ? 'AI上位8頭の3着内' : 'モデル上位8頭の3着内';
+    el.dataset.source = 'races'; el.dataset.field = f; el.dataset.row = String((rows('races') || []).indexOf(x));
+    el.textContent = x && x[f] != null ? `${x[f]}/3` : '—';
+  });
+  dash.draw('t-top8-s', (el) => {
+    const x = race();
+    if (useAI(x)) { el.textContent = `AI 1位 ${x['AI1位']} は ${fmt(x['AI1位の着順'])}着`; return; }
+    el.textContent = x && x['モデル1位'] && x['モデル1位の着順'] != null ? `モデル1位 ${x['モデル1位']} は ${x['モデル1位の着順']}着` : '結果またはモデルの順位が無い';
+  });
   dash.draw('t-pl', (el) => {
     const x = race();
-    el.textContent = x && x['事後PL_モデル'] != null ? `モデル ${fmt(x['事後PL_モデル'], 2)} / 人気 ${fmt(x['事後PL_人気だけ'], 2)}` : '—';
+    el.textContent = x && x['事後PL_モデル'] != null ? `${x['事後PL_モデルの名前'] || 'モデル'} ${fmt(x['事後PL_モデル'], 2)} / 人気 ${fmt(x['事後PL_人気だけ'], 2)}` : '—';
   });
   dash.draw('t-pl-s', (el) => {
     const x = race();
-    el.textContent = x && x['事後PL_モデル'] != null ? `確定オッズ。${x['事後PL_モデル'] < x['事後PL_人気だけ'] ? 'モデル' : '人気だけ'}の方が当てはまりが良かった(1レースの値)` : '結果が出ていない';
+    el.textContent = x && x['事後PL_モデル'] != null ? `${x['事後PL_モデルの条件']} と 人気だけ(確定オッズ)。${x['事後PL_モデル'] < x['事後PL_人気だけ'] ? (x['事後PL_モデルの名前'] || 'モデル') : '人気だけ'}の方が当てはまりが良かった(1レースの値)` : '結果が出ていない';
   });
   dash.draw('t-fav', (el) => { const f = (rows('fav_stats') || []).find((r) => r.race_key === key()); el.textContent = f ? fmt(f['1番人気の勝率%'], 1) + '%' : '—'; });
   dash.draw('t-fav-s', (el) => { const f = (rows('fav_stats') || []).find((r) => r.race_key === key()); el.textContent = f ? `${f['期間']}(${f['年数']}回)、3着内率 ${fmt(f['1番人気の3着内率%'], 1)}%` : '—'; });
@@ -454,6 +464,9 @@
     const t = document.createElement('div');
     t.textContent = `参考値。AIモデル部の評価では、人気順を超える情報は確認できていない。予想(印)として出したものではない。版 ${x['AI指数の版'] || ''}、学習 ${x['AI指数の学習データ'] || ''}。`;
     d.appendChild(t);
+    for (const r of (rows('notes') || []).filter((n) => n.race_key === key() && n['種類'] === 'AI 指数の訂正')) {
+      const c = document.createElement('div'); c.style.margin = '6px 0 0'; c.style.fontWeight = '600'; c.textContent = r['本文']; d.appendChild(c);
+    }
     for (const r of q.slice(0, 2)) { const c = document.createElement('div'); c.className = 'cap'; c.style.margin = '4px 0 0'; c.textContent = `原文: ${r['本文'].replace(/^- /, '')}(${r['出典']})`; d.appendChild(c); }
     el.appendChild(d);
   });
@@ -607,7 +620,7 @@
   // ---------- 詳細(折りたたみ)
   dash.draw('decision', (el) => {
     el.replaceChildren();
-    const want = ['判断', '予想の記録', 'モデルの判断', 'AI 指数の扱い', '状況', 'AI 指数の状況', '買い目の記録'];
+    const want = ['判断', '予想の記録', 'モデルの判断', 'AI 指数の訂正', 'AI 指数の扱い', '状況', 'AI 指数の状況', '買い目の記録'];
     const n = (rows('notes') || []).filter((r) => r.race_key === key() && want.includes(r['種類'])).sort((a, b) => want.indexOf(a['種類']) - want.indexOf(b['種類']));
     for (const r of n) {
       const q = document.createElement('div'); q.className = 'quote' + (r['種類'] === '判断' ? ' key' : '');
@@ -670,7 +683,7 @@
   });
   dash.draw('memo', (el) => {
     el.replaceChildren();
-    const skip = ['判断', '予想の記録', 'モデルの判断', 'AI 指数の扱い', '状況', 'AI 指数の状況', '買い目の記録'];
+    const skip = ['判断', '予想の記録', 'モデルの判断', 'AI 指数の訂正', 'AI 指数の扱い', '状況', 'AI 指数の状況', '買い目の記録'];
     const n = (rows('notes') || []).filter((r) => r.race_key === key() && !skip.includes(r['種類']));
     for (const r of n) {
       const q = document.createElement('div'); q.className = 'quote';

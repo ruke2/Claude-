@@ -542,6 +542,13 @@ def hanshinjf(o, cfg, tmp):
     res = res[pd.to_numeric(res['着順'], errors='coerce').notna()]
     runners = runner_rows(race, res, {'年': '年', '着順': '着順', '枠': '枠', '馬番': '馬番', '馬名': '馬名', '性齢': '性齢',
                                       '騎手': '騎手', '人気': '人気', '単勝オッズ': '単勝オッズ', '馬場': '馬場', '所属': '所属'})
+    files = ls(ref, f'{d}/data')
+    res26 = csv(ref, f'{d}/data/result_2026.csv') if 'result_2026.csv' in files else None
+    if res26 is not None:
+        r26 = res26[pd.to_numeric(res26['着順'], errors='coerce').notna()].copy(); r26['年'] = 2026
+        runners += runner_rows(race, r26, {'年': '年', '着順': '着順', '枠': '枠', '馬番': '馬番', '馬名': '馬名', '性齢': '性齢',
+                                           '騎手': '騎手', '人気': '人気', '単勝オッズ': '単勝オッズ', '馬場': '馬場'})
+        res = pd.concat([res, r26], ignore_index=True)
     o.add('history_runners', runners)
     lap = res.groupby('年')['ラップ'].first()
     def pace_of(s):
@@ -556,8 +563,14 @@ def hanshinjf(o, cfg, tmp):
         meta[y] = {'開催日': r['開催日'], 'race_id': str(r['race_id_netkeiba形式']), '競馬場': r['場'], 'コース': r['コース'],
                    'レース名': '阪神ジュベナイルフィリーズ', '出典URL': r['結果URL'], '一覧URL': r['G1過去成績URL'],
                    '本番ペース(前半3F−後半3F)': pace_of(lap.get(y)), '当日の前残り度': None, '当日の内外度': None}
+    if res26 is not None:
+        meta[2026] = {'開催日': conf['開催日'], 'race_id': conf['race_id'], '競馬場': conf['競馬場'], 'コース': '芝1600',
+                      'レース名': '阪神ジュベナイルフィリーズ', '出典URL': str(res26['出典URL'].iloc[0]), '一覧URL': None,
+                      '本番ペース(前半3F−後半3F)': pace_of(lap.get(2026)), '当日の前残り度': None, '当日の内外度': None}
     o.add('history_races', hist_race_rows(race, runners, meta))
     src_row(o, race, '歴代の結果(全頭)', ref, f'{d}/data/hjf_results_2006_2025.csv', info, 'JRA 公式。2006〜2025年')
+    if res26 is not None:
+        src_row(o, race, '2026年の結果', ref, f'{d}/data/result_2026.csv', info, 'JRA 公式(レース別チャットが取得)')
     src_row(o, race, 'race_id と出典', ref, f'{d}/data/race_ids.csv', info, 'race_id は netkeiba 形式で組んだ値(netkeiba では未照合)')
 
     # 検証値(コミット済みの出力)。B3 は選ばれたが採用ルールを満たさず不採用。人気だけ = c=1(市場確率そのまま)
@@ -597,6 +610,27 @@ def hanshinjf(o, cfg, tmp):
                         '推定勝率%': None, '人気だけ3着内%': None, 'モデル/人気': None, '着順': None, '確定人気': None, '確定単勝': None,
                         '騎手': h.get('騎手'), '所属': h.get('所属'), '父': h.get('父')})
     src_row(o, race, '2026年の出走予定馬', ref, src, info)
+    if res26 is not None:
+        rd = res26.set_index('馬名')
+        pk = [x for x in o.t['picks'] if x['race_key'] == race]
+        o.check(race, '2026年の結果の馬名が出走表と一致', sorted(x['馬名'] for x in pk), sorted(rd.index))
+        for x in pk:
+            if x['馬名'] in rd.index:
+                rr = rd.loc[x['馬名']]
+                n = pd.to_numeric(rr['着順'], errors='coerce')
+                x.update({'着順': int(n) if pd.notna(n) else None, '確定人気': int(rr['人気']) if pd.notna(rr['人気']) else None,
+                          '確定単勝': num(rr['単勝オッズ'])})
+        outs = ls(ref, f'{d}/out')
+        if 'review_2026_scores.csv' in outs:
+            rv = csv(ref, f'{d}/out/review_2026_scores.csv')
+            rcols = [c for c in rv.columns if c.endswith('の順位') and '着' in c]
+            for _, x in rv.iterrows():
+                m = str(x['方法'])
+                odds = '確定' if '確定' in m else ('14:50 直前' if '14:50' in m else ('14:15' if '14:15' in m else '(オッズ不使用)'))
+                o.add('live_eval', {'race_key': race, 'オッズ': odds, '予想': m, 'PL': round(float(x['PL']), 4),
+                                    '3着内LL': round(float(x['3着内LL(18頭平均)']), 4), '1着の推定勝率%': round(float(x['1着馬の勝率']) * 100, 2),
+                                    '1〜3着の3着内順位': '・'.join(str(int(x[c])) for c in rcols), '出典': f'{d}/out/review_2026_scores.csv'})
+            src_row(o, race, '事後評価', ref, f'{d}/out/review_2026_scores.csv', info, 'レース別チャットの振り返り')
 
     for pat, kind in [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- \d{4}-\d\d-\d\d\(統括室の指示\)', '状況'),
                       (r'^- よって、どの候補も採用ルールを満たさない', 'モデルの判断'), (r'^結論: \*\*不採用', 'モデルの判断'),
@@ -606,9 +640,12 @@ def hanshinjf(o, cfg, tmp):
 
     o.add('races', {'race_key': race, 'レース名': conf['レース名'], '年': conf['年'], 'グレード': conf['グレード'],
                     '開催日': conf['開催日'], '競馬場': conf['競馬場'], 'コース': conf['コース'], 'race_id': conf['race_id'],
-                    '頭数': None, '状態': '発走前', '予想': '出さない(ユーザー決定、当面)', '予想の時点': when,
+                    '頭数': int(pd.to_numeric(res26['着順'], errors='coerce').notna().sum()) if res26 is not None else None,
+                    '状態': '結果確定' if res26 is not None else '発走前', '予想': '出さない(ユーザー決定、当面)', '予想の時点': when,
                     'モデル': 'B3 ほか(事前登録の候補)', 'モデルの扱い': '不採用(採用ルールを満たす候補なし)', '暫定': False,
-                    '1着': None, '1着_人気': None, '歴代の範囲': f"{int(min(meta))}〜{int(max(meta))}年", '歴代の年数': len(meta),
+                    '1着': res26.sort_values('着順').iloc[0]['馬名'] if res26 is not None else None,
+                    '1着_人気': int(res26.sort_values('着順').iloc[0]['人気']) if res26 is not None else None,
+                    '歴代の範囲': f"{int(min(meta))}〜{int(max(meta))}年", '歴代の年数': len(meta),
                     '検証': '2006〜2019年 1年除外+2020〜2025年 逐次', '人気だけの定義': '市場確率(1/単勝オッズを正規化)そのまま(c=1)',
                     'README': readme, '参照': ref, 'コミット': info['コミット']})
 
@@ -650,7 +687,21 @@ def ai_index(o):
         rf = AI_INDEX.get('race_files', {}).get(race)
         if rf:
             rinfo = pick_ref(next(c['refs'] for c in RACES if c['key'] == race), rf[0])
-            rfiles = sorted(x for x in ls(rinfo['参照'], rf[0] + '/out') if re.fullmatch(rf[1], x))
+            allf = ls(rinfo['参照'], rf[0] + '/out')
+            rfiles = sorted(x for x in allf if re.fullmatch(rf[1], x))
+            fixed = sorted(x for x in allf if re.fullmatch(rf[1].replace(r'\.csv', r'_fixed\.csv'), x))
+            if fixed:
+                orig = fixed[-1].replace('_fixed', '')
+                if orig in allf:
+                    b0 = csv(rinfo['参照'], f"{rf[0]}/out/{orig}").set_index('馬名'); b1 = csv(rinfo['参照'], f"{rf[0]}/out/{fixed[-1]}").set_index('馬名')
+                    dd = (b1['AI指数'] - b0.loc[b1.index, 'AI指数']).abs()
+                    moved = [f"{h} {int(b0.loc[h, 'AI順位'])}位→{int(b1.loc[h, 'AI順位'])}位" for h in b1.index if b0.loc[h, 'AI順位'] != b1.loc[h, 'AI順位']]
+                    top8 = set(b0[b0['AI順位'] <= 8].index) == set(b1[b1['AI順位'] <= 8].index)
+                    o.add('notes', {'race_key': race, '種類': 'AI 指数の訂正', '出典': f"{rf[0]}/out/{fixed[-1]}",
+                                    '本文': (f"訂正: 発走前に表示した当日馬体重版({orig})は馬体重の読み取り誤りを含んでいたため、訂正版({fixed[-1]})に差し替えた。"
+                                             f"影響: 上位8頭は{'同じ' if top8 else '入れ替わりあり'}。順位が変わった馬: {'、'.join(moved) or 'なし'}。AI 指数の差は最大 {dd.max():.3f}。")})
+                    rc_note = True
+                rfiles = fixed
             if rfiles:
                 rpath = f"{rf[0]}/out/{rfiles[-1]}"
                 b = csv(rinfo['参照'], rpath)
@@ -753,9 +804,16 @@ def main():
             rc['モデル1位'] = m1['馬名']; rc['モデル1位の着順'] = m1['着順']
         else:
             rc['モデル上位8頭の3着内'] = None; rc['モデル1位'] = sc[0]['馬名'] if sc else None; rc['モデル1位の着順'] = None
-        le = [x for x in o.t['live_eval'] if x['race_key'] == race and x['オッズ'] == '確定']
-        mo = [x for x in le if x['予想'] != '人気だけ']
-        po = [x for x in le if x['予想'] == '人気だけ']
+        le_all = [x for x in o.t['live_eval'] if x['race_key'] == race]
+        le = [x for x in le_all if x['オッズ'] == '確定']
+        po = [x for x in le if x['予想'].startswith('人気だけ')]
+        mo = [x for x in le if not x['予想'].startswith('人気だけ')]
+        rc['事後PL_モデルの名前'] = 'モデル'
+        if not mo:  # 予想を出さずオッズを使うモデルが無いレース: AI 指数(訂正版を優先)
+            ai = [x for x in le_all if 'AI指数' in x['予想']]
+            mo = sorted(ai, key=lambda x: 0 if '訂正' in x['予想'] else 1)[:1]
+            if mo:
+                rc['事後PL_モデルの名前'] = 'AI'
         rc['事後PL_モデル'] = mo[0]['PL'] if mo else None
         rc['事後PL_モデルの条件'] = mo[0]['予想'] if mo else None
         rc['事後PL_人気だけ'] = po[0]['PL'] if po else None
