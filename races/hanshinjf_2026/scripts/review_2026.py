@@ -55,7 +55,8 @@ o1450 = pd.read_csv(R + 'data/odds_1213_1450_tanpuku.csv', encoding='utf-8-sig')
 ai = pd.read_csv(R + 'out/ai_index_hjf2026_1213.csv', encoding='utf-8-sig')
 ch = pd.read_csv(R + 'out/ai_index_change_1213.csv', encoding='utf-8-sig')
 gdb = pd.read_csv(R + 'data/gdb_hjf2026_1213.csv', encoding='utf-8-sig')
-for d_ in (o1450, ai, ch, gdb):
+fx = pd.read_csv(R + 'out/ai_index_hjf2026_1213_fixed.csv', encoding='utf-8-sig')
+for d_ in (o1450, ai, ch, gdb, fx):
     assert dict(zip(d_['馬番'], d_['馬名'])) == name
 # 再現: AI の 3着内率は Harville(AIモデル部と同じ定義)
 a3 = dict(zip(B, harville3([dict(zip(ai['馬番'], ai['AI勝率']))[b] for b in B])))
@@ -64,6 +65,7 @@ src = [('人気だけ(確定単勝)', mkt(dict(zip(res['馬番'], res['単勝オ
        ('人気だけ(14:50 単勝)', mkt(dict(zip(o1450['馬番'], o1450['単勝']))), 'data/odds_1213_1450_tanpuku.csv'),
        ('人気だけ(14:15 単勝)', mkt(dict(zip(ai['馬番'], ai['単勝']))), 'out/ai_index_hjf2026_1213.csv の 単勝(14:15)'),
        ('AI指数(当日馬体重版)', dict(zip(ai['馬番'], ai['AI勝率'])), 'out/ai_index_hjf2026_1213.csv。馬体重は umaban_1213.csv(4頭の値が誤り、J-31)'),
+       ('AI指数(当日馬体重・訂正版)', dict(zip(fx['馬番'], fx['AI勝率'])), 'out/ai_index_hjf2026_1213_fixed.csv。正しい馬体重で再計算(J-35)'),
        ('AI指数(期限版、前走馬体重)', dict(zip(ch['馬番'], ch['AI勝率_期限版'])), 'out/ai_index_change_1213.csv AI勝率_期限版'),
        ('GDB(win_prob)', dict(zip(gdb['馬番'], gdb['win_prob'])), 'data/gdb_hjf2026_1213.csv、レース後取得、参考(K-15)')]
 for lab, pw, note in src:
