@@ -69,6 +69,25 @@ d['外れ'] = np.select([(d['fin_r'] <= 3) & (d['ai_rank'] - d['pop_rank'] >= 5)
 sp_ai = spearmanr(d['s'], -d['fin_r']).statistic
 sp_pop = spearmanr(-d['pop'], -d['fin_r']).statistic
 ai_top3 = int((d.nsmallest(3, 'ai_rank')['fin_r'] <= 3).sum()); pop_top3 = int((d.nsmallest(3, 'pop_rank')['fin_r'] <= 3).sum())
+# 確率の指標(README 9章: 順位と確率を必ず並べる)。上位3着 PL 負対数尤度(勝率から)と3着内対数損失(3着内率から)
+def pl3(p):
+    o = d.assign(_p=p).sort_values('fin_r'); used = 0.0; t = 0.0
+    for v in o['_p'].values[:3]:
+        t -= np.log(max(v, 1e-12) / max(1 - used, 1e-12)); used += v
+    return t
+def ll3(q):
+    q = np.clip(np.asarray(q, float), 1e-6, 1 - 1e-6); y = (d['fin_r'] <= 3).astype(int).values
+    return float(-(y * np.log(q) + (1 - y) * np.log(1 - q)).sum())
+prob = {}
+if 'AI勝率' in d.columns:
+    prob['AI'] = (pl3(d['AI勝率'].values), ll3(d['AI3着内率'].values) if 'AI3着内率' in d.columns else np.nan)
+od = pd.to_numeric(d.get('単勝オッズ', pd.Series(np.nan, index=d.index)), errors='coerce')
+if od.notna().all():
+    pm = (1 / od) / (1 / od).sum()
+    sys.path.insert(0, os.path.abspath(a.ai) + '/scripts')
+    from common import harville_top3
+    prob['市場'] = (pl3(pm.values), ll3(harville_top3(pm.values, np.zeros(len(d)))))
+prob_txt = '; '.join(f'{k} 上位3着PL {v[0]:.3f}・3着内LL {v[1]:.3f}' for k, v in prob.items()) or '確率の列が無い'
 race = {'class': a.cls, 'dist': a.dist, 'n': len(d)}
 if a.lap:
     race['pace'] = pace_of(a.lap, a.dist)
@@ -82,7 +101,8 @@ cols = ['馬番', '馬名', 'ai_rank', 'pop_rank', 'fin', 'AI指数', 'AI3着内
 d.sort_values('fin_r')[[c for c in cols if c in d.columns]].to_csv(OUT + f'post_{a.race}.csv', index=False, encoding='utf-8-sig')
 L = [f'# レース後の外れの分析: {a.race}({a.date}、{a.turf}{a.dist}m、{a.cls}、{len(d)}頭)', '',
      f'- AI 指数: {a.index}。結果: {a.result}。',
-     f'- Spearman(スコアと着順): AI {sp_ai:.4f} / 人気順 {sp_pop:.4f}。上位3頭の3着内数: AI {ai_top3} / 人気 {pop_top3}。',
+     f'- 順位: Spearman(スコアと着順) AI {sp_ai:.4f} / 人気順 {sp_pop:.4f}。上位3頭の3着内数: AI {ai_top3} / 人気 {pop_top3}。',
+     f'- 確率: {prob_txt}(小さいほど良い。市場は結果CSVの単勝オッズがあるときだけ)。',
      f'- レースの状況: ' + (', '.join(f'{k}={v:.3f}' if isinstance(v, float) else f'{k}={v}' for k, v in race.items())),
      f'- 当てはまったレースの型: ' + ('; '.join(f'{i} {n}' for i, n in rt) if rt else 'なし'), '',
      '| 着順 | 馬番 | 馬名 | AI順位 | 人気 | 外れ | 当てはまった馬の型 |', '|---|---|---|---|---|---|---|']
