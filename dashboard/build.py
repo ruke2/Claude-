@@ -636,6 +636,7 @@ def ai_index(o):
         p = [x for x in o.t['picks'] if x['race_key'] == race]
         by = {x['馬名']: x for x in p}
         o.check(race, 'AI 指数の馬名が出走表と一致', sorted(by), sorted(a['馬名']))
+        override = {}
         bad = [h['馬名'] for _, h in a.iterrows() if h['馬名'] in by and by[h['馬名']].get('馬番') is not None and int(by[h['馬名']]['馬番']) != int(h['馬番'])]
         o.check(race, 'AI 指数の馬番が出走表と一致', [], bad)
         for _, h in a.iterrows():
@@ -653,8 +654,28 @@ def ai_index(o):
             if rfiles:
                 rpath = f"{rf[0]}/out/{rfiles[-1]}"
                 b = csv(rinfo['参照'], rpath)
-                o.check(race, f'当日参考表示 {rfiles[-1]} の AI 指数 = AIモデル部の出力', True,
-                        bool(np.allclose(b.set_index('馬名').loc[a['馬名'], 'AI指数'].values, a['AI指数'].values, atol=1e-6)))
+                ver = str(b['版'].iloc[0])
+                same = bool(np.allclose(b.set_index('馬名').loc[a['馬名'], 'AI指数'].values, a['AI指数'].values, atol=1e-6))
+                if '期限版' in ver:
+                    o.check(race, f'当日参考表示 {rfiles[-1]} の AI 指数 = AIモデル部の出力(期限版)', True, same)
+                else:
+                    # 再計算版(当日馬体重など): レース別チャットの値を使う。合計と馬名を検算する
+                    o.check(race, f'当日参考表示({ver[:12]})の AI勝率の合計 = 1', 1.0, round(float(b['AI勝率'].sum()), 6), ok=abs(b['AI勝率'].sum() - 1) < 1e-6)
+                    o.check(race, f'当日参考表示({ver[:12]})の AI3着内率の合計 = 3', 3.0, round(float(b['AI3着内率'].sum()), 6), ok=abs(b['AI3着内率'].sum() - 3) < 1e-6)
+                    o.check(race, '当日参考表示の馬名が出走表と一致', sorted(by), sorted(b['馬名']))
+                    for _, h in b.iterrows():
+                        x = by.get(h['馬名'])
+                        if x is not None:
+                            x.update({'AI指数': round(float(h['AI指数']), 1), 'AI順位': int(h['AI順位']),
+                                      'AI勝率%': round(float(h['AI勝率']) * 100, 2), 'AI3着内率%': round(float(h['AI3着内率']) * 100, 2),
+                                      '押し上げた要因': h['押し上げた要因'], '押し下げた要因': h['押し下げた要因']})
+                    override = {'AI指数': rpath, 'AI指数の版': ver, 'AI1位': b.sort_values('AI順位').iloc[0]['馬名'],
+                                'AI指数の学習データ': '(レース別チャットの再計算版。モデルは AIモデル部と同じ)'}
+                popcols = [c for c in ['人気', '人気_y', '人気_x'] if c in b.columns]
+                if len(popcols) > 1:
+                    o.check(race, f'当日参考表示の人気の列({"・".join(popcols)})が一致', True,
+                            bool((b[popcols[0]].fillna(-1) == b[popcols[1]].fillna(-1)).all()))
+                pc = popcols[0]
                 odds = b.dropna(subset=['単勝'])
                 mw, mp3 = market(odds['単勝'].values)
                 mk = dict(zip(odds['馬名'], zip(mw, mp3)))
@@ -663,17 +684,20 @@ def ai_index(o):
                     x = by.get(h['馬名'])
                     if x is None:
                         continue
-                    x.update({'人気': int(h['人気']) if pd.notna(h['人気']) else None, '単勝オッズ': num(h['単勝']),
+                    x.update({'人気': int(h[pc]) if pd.notna(h[pc]) else None, '単勝オッズ': num(h['単勝']),
                               '人気だけ3着内%': round(mk[h['馬名']][1] * 100, 3) if h['馬名'] in mk else None,
                               'AI単勝期待値': round(float(h['単勝期待値']), 3) if pd.notna(h.get('単勝期待値')) else None,
                               '時点': f'単勝 {when}・AI 指数 {h["版"]}'})
                 rc['予想の時点'] = f'単勝 {when}(AI 指数は参考値、印は作っていない)'
                 o.add('sources', {'race_key': race, '種類': '当日の参考表示(AI 指数+単勝)', '参照': rinfo['参照'], 'コミット': rinfo['コミット'],
-                                  'ファイル': rpath, '注記': f'単勝 {when}。AI 指数の値は AIモデル部の出力と一致を検算'})
+                                  'ファイル': rpath, '注記': f'単勝 {when}。AI 指数は {ver}' + ('(AIモデル部の出力と一致を検算)' if '期限版' in ver else '(レース別チャットの再計算版を使用)')})
         rc['AI指数の版'] = meta.get('version')
         rc['AI指数の学習データ'] = f"{meta.get('train_rows')}頭(〜{str(meta.get('train_max_date', ''))[:10]})" if meta else None
         top = a.sort_values('AI順位').iloc[0]
         rc['AI1位'] = top['馬名']
+        rc.update(override)
+        if override:
+            top = {'馬名': override['AI1位']}
         # AI 指数の評価(2023〜2025年、AIモデル部の out/eval_rank.csv)。この版と人気順の行だけ
         if 'eval_rank.csv' in outs and meta.get('version'):
             ev = csv(ref, f'{d}/out/eval_rank.csv')
