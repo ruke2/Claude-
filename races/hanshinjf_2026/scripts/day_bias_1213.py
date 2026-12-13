@@ -38,13 +38,18 @@ for r in sorted(cn):
     fin = [h for h in hs if re.fullmatch(r'\d+', h['place'])]
     n = len(fin)
     top = sorted([h for h in fin if int(h['place']) <= 3], key=lambda h: int(h['place']))
+    full = bool(top) and '4コーナー' in t and all(re.search(r'\d', h.get('corner', '')) for h in top) and len(hs) >= 6
+    if not full:  # 速報(上位5頭だけ、通過・上りが未掲載)は使わない
+        cls = None
     rec = {'R': r, '発走': re.search(r'発走時刻： (\d+時\d+分)', t)[1], '条件': cls or '', 'コース': surf, '距離': dist, '馬場': baba, '天候': wx,
            '出走頭数': len(hs), '頭数(着順数字)': n, '勝ちタイム': fin[0]['time'] if fin else '', 'ラップ': '-'.join(map(str, lap)),
            '前半3F': round(sum(lap[:3]), 1) if lap else None, '後半3F': float(up[2]) if up else None,
-           '勝ち馬上り': float(fin[0]['f_time']) if fin else None, '対象': bool(cls)}
+           '勝ち馬上り': float(fin[0]['f_time']) if fin and fin[0].get('f_time') else None, '対象': bool(cls),
+           '備考': '' if full else '速報(上位5頭のみ、通過・上り未掲載)のため集計から除外'}
     for i, h in enumerate(top, 1):
         ps = [int(x) for x in h['corner'].split() if x.isdigit()]
         rec[f'{i}着'] = f"{h['num']} {h['horse']}"; rec[f'{i}着通過'] = '-'.join(map(str, ps)); rec[f'{i}着上り'] = h['f_time']
+        if not ps: continue
         rec[f'{i}着4角率'] = (ps[-1] - 1) / (n - 1); rec[f'{i}着馬番率'] = (int(h['num']) - 1) / (n - 1)
         if cls: pts.append((rec[f'{i}着4角率'], rec[f'{i}着馬番率']))
     rec['出典URL'] = f'https://www.jra.go.jp/JRADB/accessS.html (cname={cn[r]}、JRA 今週の開催→レース結果→阪神4日→{r}R)'
