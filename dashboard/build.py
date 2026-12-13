@@ -39,6 +39,8 @@ RACES = [
 AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', 'origin/claude/hq', 'HEAD'],
             # レースごとに使う出力(先頭から、あるものを使う)。統括室の指示 12/11: 期限版 v2_ped
             'files': {'hanshinjf_2026': ['ai_index_hjf2026_regression_v2_ped.csv']},
+            # レース別チャットが当日に作る参考表示(AI 指数+当日オッズ)。あれば最新のものでオッズ・人気を足し、AI 値の一致を検算する
+            'race_files': {'hanshinjf_2026': ('races/hanshinjf_2026', r'ai_index_hjf2026_\d{4}\.csv')},
             # 参考値である旨・人気順を超える情報が確認できていない旨を README から引用する行
             'quotes': [r'^- 評価\(7章\)では人気順を超える情報は確認できていない', r'^- 結論: 血統と騎手ID の補正を入れても', r'^- 要因は SHAP 値']}
 
@@ -644,6 +646,30 @@ def ai_index(o):
                       'AI勝率%': round(float(h['AI勝率']) * 100, 2), 'AI3着内率%': round(float(h['AI3着内率']) * 100, 2),
                       '押し上げた要因': h['押し上げた要因'], '押し下げた要因': h['押し下げた要因']})
         rc['AI指数'] = f'{d}/out/{f}'
+        rf = AI_INDEX.get('race_files', {}).get(race)
+        if rf:
+            rinfo = pick_ref(next(c['refs'] for c in RACES if c['key'] == race), rf[0])
+            rfiles = sorted(x for x in ls(rinfo['参照'], rf[0] + '/out') if re.fullmatch(rf[1], x))
+            if rfiles:
+                rpath = f"{rf[0]}/out/{rfiles[-1]}"
+                b = csv(rinfo['参照'], rpath)
+                o.check(race, f'当日参考表示 {rfiles[-1]} の AI 指数 = AIモデル部の出力', True,
+                        bool(np.allclose(b.set_index('馬名').loc[a['馬名'], 'AI指数'].values, a['AI指数'].values, atol=1e-6)))
+                odds = b.dropna(subset=['単勝'])
+                mw, mp3 = market(odds['単勝'].values)
+                mk = dict(zip(odds['馬名'], zip(mw, mp3)))
+                when = str(b['オッズ時刻'].iloc[0])
+                for _, h in b.iterrows():
+                    x = by.get(h['馬名'])
+                    if x is None:
+                        continue
+                    x.update({'人気': int(h['人気']) if pd.notna(h['人気']) else None, '単勝オッズ': num(h['単勝']),
+                              '人気だけ3着内%': round(mk[h['馬名']][1] * 100, 3) if h['馬名'] in mk else None,
+                              'AI単勝期待値': round(float(h['単勝期待値']), 3) if pd.notna(h.get('単勝期待値')) else None,
+                              '時点': f'単勝 {when}・AI 指数 {h["版"]}'})
+                rc['予想の時点'] = f'単勝 {when}(AI 指数は参考値、印は作っていない)'
+                o.add('sources', {'race_key': race, '種類': '当日の参考表示(AI 指数+単勝)', '参照': rinfo['参照'], 'コミット': rinfo['コミット'],
+                                  'ファイル': rpath, '注記': f'単勝 {when}。AI 指数の値は AIモデル部の出力と一致を検算'})
         rc['AI指数の版'] = meta.get('version')
         rc['AI指数の学習データ'] = f"{meta.get('train_rows')}頭(〜{str(meta.get('train_max_date', ''))[:10]})" if meta else None
         top = a.sort_values('AI順位').iloc[0]

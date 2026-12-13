@@ -481,7 +481,7 @@
       const why = document.createElement('div'); why.className = 'why';
       const up = document.createElement('div'); const ub = document.createElement('b'); ub.textContent = '押し上げ: '; up.append(ub, String(r['押し上げた要因'] || '—').split('; ').join('、'));
       const dn = document.createElement('div'); const db = document.createElement('b'); db.textContent = '押し下げ: '; dn.append(db, String(r['押し下げた要因'] || '—').split('; ').join('、'));
-      const pr = document.createElement('div'); pr.textContent = `AI勝率 ${fmt(r['AI勝率%'], 1)}%・AI3着内率 ${fmt(r['AI3着内率%'], 1)}%`;
+      const pr = document.createElement('div'); pr.textContent = `AI勝率 ${fmt(r['AI勝率%'], 1)}%・AI3着内率 ${fmt(r['AI3着内率%'], 1)}%` + (r['人気'] != null ? `・単勝 ${fmt(r['単勝オッズ'], 1)}倍(${r['人気']}番人気)` : '');
       why.append(pr, up, dn);
       el.append(rk, nm, tr, v, why);
     }
