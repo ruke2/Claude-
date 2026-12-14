@@ -884,7 +884,7 @@ def ai_only(o, cfg, tmp):
         meta = {}
         for y, g in hist.groupby('年'):
             r0 = g.iloc[0]
-            place = re.search(r'(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)', str(r0.get('開催', '')))
+            place = re.search(r'(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)', str(r0.get('施行場') or r0.get('開催', '')))
             meta[int(y)] = {'開催日': r0.get('開催日'), 'race_id': str(r0.get('race_id_netkeiba形式', '')), '競馬場': place.group(1) if place else None,
                             'コース': '芝1600', 'レース名': conf['レース名'], '出典URL': r0.get('出典URL'), '一覧URL': None,
                             '本番ペース(前半3F−後半3F)': pace_of(r0.get('ラップ')), '当日の前残り度': None, '当日の内外度': None}
@@ -981,7 +981,7 @@ def main():
                 note='乱数の作り方が違うため小さな差はありうる')
 
     # 件数と整合の検算
-    for race in [c['key'] for c in RACES]:
+    for race in [c['key'] for c in RACES + RACES_AI_ONLY]:
         hr = [x for x in o.t['history_races'] if x['race_key'] == race]
         rr = [x for x in o.t['history_runners'] if x['race_key'] == race]
         n = sum(x['頭数'] for x in hr)
