@@ -28,6 +28,7 @@
 
 ## 状況
 (レース別チャットが更新する)
+- 2026-12-14 17:3x JST データ部: 歴代結果 data/afs_results_2006_2025.csv(321行・20回、JRA 公式)、data/race_ids.csv。施行場は 2006〜2013年 中山芝1600外、2014年〜 阪神芝1600外、2024年のみ京都芝1600外(KNOWLEDGE A-01)。race_id は未照合。
 - 2026-12-14 17:1x JST AI指数担当: 暫定 AI 指数(特別登録19頭、regression+v2+ped、モデル不変)。races/asahifs_2026/aiindex/out/ai_index_asahifs2026_1214.csv(claude/race-asahifs_2026-aiindex 51cc70f)。上位5: フィリオソラーレ 57.6(勝率 .110)、レッチュベルク 55.7、イッペイ 55.1、ブルージェイ 54.3、トウシンマジック 54.2。レース別チャットで検算: 19頭・AI勝率合計 1.000・AI3着内率合計 3.000。仮定: 馬番は仮番、騎手は前走騎手、馬体重は前走値、馬場は良。騎手を全頭欠損にした感度確認で順位の Spearman 0.926。人気順を超える情報は確認されていない(K-29)ので参考値。
 - 2026-12-14 17:0x JST 分析担当: 準備完了(claude/race-asahifs_2026-analysis 8eac333)。手順は races/asahifs_2026/analysis/README.md、比較は analysis/scripts/compare.py(阪神JF J-30 の数値を再現)。レース後に、最終参考表示の AI指数CSV(パス・コミット)と、並べた単勝・人気の CSV(時刻)を渡す。
 - 2026-12-14 17:0x JST 立ち上げ: ブランチ claude/race-asahifs_2026 を作成。配下に AI指数担当・分析担当のチャットを立て、予定タスク5件を設定。出力の場所: AI 指数は races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex)、外れの分析は races/asahifs_2026/analysis/(ブランチ claude/race-asahifs_2026-analysis)、当日の参考表示・結果は races/asahifs_2026/data・out(このブランチ)。
