@@ -51,3 +51,11 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 - 回収率や的中を保証するものではない。事後評価・収支は1レースの値で、モデルの良し悪しは判断できない。
 - データファイル(attached file)は、ページを開ける人なら誰でも全行を読める。
 - AI 指数は build.py の AI_INDEX['files'] に、レースごとに使う出力ファイル名を書く(先頭からあるものを使う)。新しい版に切り替えるときはここを書き換える。
+
+## 掲載予定のレース
+- 朝日杯FS 2026(レース別チャット session_01MC3bAJtjJiY2gVadPBcQem、2026-12-14 連絡)。読み元:
+  - AI 指数: races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex、CSV 名は追って連絡)
+  - 当日の参考表示(AI順位・指数・単勝・人気)・結果: races/asahifs_2026/out/・data/(ブランチ claude/race-asahifs_2026)
+  - 外れの分析: races/asahifs_2026/analysis/(ブランチ claude/race-asahifs_2026-analysis)
+  - 日程(JST): 12/18 夕 枠順確定版、12/19 20:00 前日オッズ版、12/20 14:30(仮)最終版、12/20 18:00 結果
+  - 取り込み方: 阪神JF と同じ形(出走表+AI 指数の参考表示+結果)なので、build.py の RACES に1行と、AI_INDEX['race_files'] に1行足す。歴代の結果ファイルの有無はレースのフォルダができてから確認する。
