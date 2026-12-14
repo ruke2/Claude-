@@ -40,7 +40,7 @@ RACES = [
 RACES_AI_ONLY = [
     {'key': 'asahifs_2026', 'dir': 'races/asahifs_2026', 'refs': ['origin/claude/race-asahifs_2026', 'origin/claude/hq'],
      'ai_refs': ['origin/claude/race-asahifs_2026-aiindex'], 'ai_dir': 'races/asahifs_2026/aiindex/out',
-     'ai_pattern': r'ai_index_asahifs2026_(\d{4})(_fixed)?\.csv',
+     'ai_pattern': r'ai_index_asahifs2026_(\d{4})(_fixed)?\.csv', 'history_file': 'data/afs_results_2006_2025.csv',
      'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- \d{4}-\d\d-\d\d \d\d:\d[\dx] JST AI指数担当', 'AI 指数の状況')]},
 ]
 AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', 'origin/claude/hq', 'HEAD'],
@@ -862,8 +862,40 @@ def ai_only(o, cfg, tmp):
     for pat in AI_INDEX['quotes']:
         q = quote_lines(pick_ref(AI_INDEX['refs'], AI_INDEX['dir'])['参照'], AI_INDEX['dir'] + '/README.md', pat, children=False)
         o.add('notes', [{'race_key': race, '種類': 'AI 指数の扱い', **x} for x in q[-1:]])
-    # 結果(あれば)
+    # 歴代の結果(あれば。阪神JF の hjf_results と同じ列)
     files = ls(ref, f'{d}/data')
+    hf = cfg.get('history_file')
+    if hf and hf.split('/')[-1] in files:
+        hist = csv(ref, f'{d}/{hf}')
+        hist = hist[pd.to_numeric(hist['着順'], errors='coerce').notna()]
+        cols = {'年': '年', '着順': '着順', '枠': '枠', '馬番': '馬番', '馬名': '馬名', '性齢': '性齢', '騎手': '騎手',
+                '人気': '人気', '単勝オッズ': '単勝オッズ', '馬場': '馬場'}
+        runners = runner_rows(race, hist, cols)
+        if 'result_2026.csv' in files:
+            r26 = csv(ref, f'{d}/data/result_2026.csv'); r26 = r26[pd.to_numeric(r26['着順'], errors='coerce').notna()].copy(); r26['年'] = 2026
+            runners += runner_rows(race, r26, cols)
+        o.add('history_runners', runners)
+        def pace_of(v):
+            try:
+                x = [float(t) for t in str(v).split('-')]
+                return round(sum(x[:3]) - sum(x[-3:]), 2) if len(x) >= 6 else None
+            except ValueError:
+                return None
+        meta = {}
+        for y, g in hist.groupby('年'):
+            r0 = g.iloc[0]
+            place = re.search(r'(札幌|函館|福島|新潟|東京|中山|中京|京都|阪神|小倉)', str(r0.get('開催', '')))
+            meta[int(y)] = {'開催日': r0.get('開催日'), 'race_id': str(r0.get('race_id_netkeiba形式', '')), '競馬場': place.group(1) if place else None,
+                            'コース': '芝1600', 'レース名': conf['レース名'], '出典URL': r0.get('出典URL'), '一覧URL': None,
+                            '本番ペース(前半3F−後半3F)': pace_of(r0.get('ラップ')), '当日の前残り度': None, '当日の内外度': None}
+        if 'result_2026.csv' in files:
+            meta[2026] = {'開催日': conf['開催日'], 'race_id': conf['race_id'], '競馬場': conf['競馬場'], 'コース': '芝1600',
+                          'レース名': conf['レース名'], '出典URL': None, '一覧URL': None, '本番ペース(前半3F−後半3F)': None,
+                          '当日の前残り度': None, '当日の内外度': None}
+        o.add('history_races', hist_race_rows(race, runners, meta))
+        rc.update({'歴代の範囲': f"{min(meta)}〜{max(meta)}年", '歴代の年数': len(meta)})
+        src_row(o, race, '歴代の結果(全頭)', ref, f'{d}/{hf}', info)
+    # 結果(あれば)
     if 'result_2026.csv' in files:
         res = csv(ref, f'{d}/data/result_2026.csv')
         rd = res.set_index('馬名')
@@ -874,8 +906,11 @@ def ai_only(o, cfg, tmp):
                 x.update({'着順': int(n) if pd.notna(n) else None, '確定人気': int(rr['人気']) if pd.notna(rr['人気']) else None,
                           '確定単勝': num(rr['単勝オッズ']), '馬番': num(rr['馬番'])})
         fin = sorted([x for x in pk if x['着順'] is not None], key=lambda x: x['着順'])
+        o.check(race, '結果の馬名が AI 指数の出走馬と一致(着順のある馬が全員 AI 指数にいる)', True,
+                len(fin) == int(pd.to_numeric(res['着順'], errors='coerce').notna().sum()))
         t3 = [x['馬名'] for x in fin[:3]]
-        rc.update({'状態': '結果確定', '頭数': len(fin), '1着': fin[0]['馬名'], '1着_人気': fin[0]['確定人気'],
+        if fin:
+          rc.update({'状態': '結果確定', '頭数': len(fin), '1着': fin[0]['馬名'], '1着_人気': fin[0]['確定人気'],
                    'AI上位8頭の3着内': sum(1 for x in pk if x['AI順位'] <= 8 and x['馬名'] in t3),
                    'AI1位の着順': next(x['着順'] for x in pk if x['AI順位'] == 1)})
         src_row(o, race, '2026年の結果', ref, f'{d}/data/result_2026.csv', info)
