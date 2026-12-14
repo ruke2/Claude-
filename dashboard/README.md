@@ -58,4 +58,5 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
   - 当日の参考表示(AI順位・指数・単勝・人気)・結果: races/asahifs_2026/out/・data/(ブランチ claude/race-asahifs_2026)
   - 外れの分析: races/asahifs_2026/analysis/(ブランチ claude/race-asahifs_2026-analysis)
   - 日程(JST): 12/18 夕 枠順確定版、12/19 20:00 前日オッズ版、12/20 14:30(仮)最終版、12/20 18:00 結果
+  - 歴代の結果データは作らない予定(12/14 返信)。adapter は歴代なしでも動くようにし、歴代・検証の図は データなし と表示する。CSV 名・コミットIDは版ごとに連絡が来る。訂正版は _fixed 命名。
   - 取り込み方: 阪神JF と同じ形(出走表+AI 指数の参考表示+結果)なので、build.py の RACES に1行と、AI_INDEX['race_files'] に1行足す。歴代の結果ファイルの有無はレースのフォルダができてから確認する。
