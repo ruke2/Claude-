@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/home/user/Claude-/races/asahifs_2026/aiindex/scripts/predict_race.py", line 14, in <module>
+    from train_eval import train, FSET
+  File "/home/user/Claude-/races/asahifs_2026/aiindex/scripts/train_eval.py", line 8, in <module>
+    import lightgbm as lgb
+ModuleNotFoundError: No module named 'lightgbm'

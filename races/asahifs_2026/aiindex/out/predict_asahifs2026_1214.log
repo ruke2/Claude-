@@ -1,0 +1,2 @@
+/home/user/Claude-/races/asahifs_2026/aiindex/scripts/features.py:28: DtypeWarning: Columns (0: 内外, 1: 着順, 2: 格アイコン, 3: 単勝オッズ) have mixed types. Specify dtype option on import or set low_memory=False.
+  d = pd.read_csv(R + 'data/runs_2yo.csv', dtype={'race_key': str, 'horse_id': str, '騎手ID': str, '調教師ID': str})
