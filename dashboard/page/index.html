@@ -134,6 +134,7 @@
       <div class="chart" data-draw="flow" data-source="picks"></div>
     </div>
 
+    <p class="block cap" id="no-history" hidden>このレースは歴代の結果データと検証値を作っていないため、歴代の図と検証の図は無い。</p>
     <div class="block grid2">
       <div id="history-heat">
         <h2>歴代の1〜3着の人気</h2>
@@ -278,6 +279,10 @@
     const pk = dash.data('picks');
     const hasAI = pk.status === 'ok' && pk.data.some((r) => r.race_key === k && r['AI指数'] != null);
     document.querySelectorAll('#ai-index').forEach((e) => { e.hidden = !hasAI; });
+    const has = (id) => { const d = dash.data(id); return d.status !== 'ok' || d.data.some((r) => r.race_key === k); };
+    document.querySelectorAll('#history-heat,#winner-pop').forEach((e) => { e.hidden = !has('history_races'); });
+    document.querySelectorAll('#bt-line').forEach((e) => { e.hidden = !has('backtest'); });
+    document.querySelectorAll('#no-history').forEach((e) => { e.hidden = has('history_races') || has('backtest'); });
   };
   dash.onData(sync);
   document.querySelectorAll('#back').forEach((b) => b.addEventListener('click', () => { dash.setParams({race: null}); window.scrollTo({top: 0}); }));
@@ -353,6 +358,7 @@
     el.replaceChildren();
     const f = rows('fav_stats'); if (!f) return;
     f.forEach((r, i) => {
+      if (!r['年数']) return;
       for (const [field, color, label] of [['1番人気の勝率%', dash.colors[0], r['レース名']], ['1番人気の3着内率%', 'var(--cds-chart-muted)', '']]) {
         const a = document.createElement('span'); a.textContent = label; el.appendChild(a);
         const t = document.createElement('div'); t.className = 'track';
@@ -401,8 +407,8 @@
     const x = race();
     el.textContent = x && x['事後PL_モデル'] != null ? `${x['事後PL_モデルの条件']} と 人気だけ(確定オッズ)。${x['事後PL_モデル'] < x['事後PL_人気だけ'] ? (x['事後PL_モデルの名前'] || 'モデル') : '人気だけ'}の方が当てはまりが良かった(1レースの値)` : '結果が出ていない';
   });
-  dash.draw('t-fav', (el) => { const f = (rows('fav_stats') || []).find((r) => r.race_key === key()); el.textContent = f ? fmt(f['1番人気の勝率%'], 1) + '%' : '—'; });
-  dash.draw('t-fav-s', (el) => { const f = (rows('fav_stats') || []).find((r) => r.race_key === key()); el.textContent = f ? `${f['期間']}(${f['年数']}回)、3着内率 ${fmt(f['1番人気の3着内率%'], 1)}%` : '—'; });
+  dash.draw('t-fav', (el) => { const f = (rows('fav_stats') || []).find((r) => r.race_key === key()); el.textContent = f && f['年数'] ? fmt(f['1番人気の勝率%'], 1) + '%' : '—'; });
+  dash.draw('t-fav-s', (el) => { const f = (rows('fav_stats') || []).find((r) => r.race_key === key()); el.textContent = f && f['年数'] ? `${f['期間']}(${f['年数']}回)、3着内率 ${fmt(f['1番人気の3着内率%'], 1)}%` : '歴代の結果データなし'; });
 
   // 検証の図の説明と大きさの目安
   dash.draw('bt-which', (el) => { const x = race(); el.textContent = x ? `このレースのモデル: ${x['検証_モデル']}。単勝オッズ(市場確率)を入力に含む順位モデルで、AI 指数とは別のもの。` : '—'; });
@@ -462,7 +468,7 @@
     if (!x || !x['AI指数']) return;
     const d = document.createElement('div'); d.className = 'banner';
     const t = document.createElement('div');
-    t.textContent = `参考値。AIモデル部の評価では、人気順を超える情報は確認できていない。予想(印)として出したものではない。版 ${x['AI指数の版'] || ''}、学習 ${x['AI指数の学習データ'] || ''}。`;
+    t.textContent = `参考値。AIモデル部の評価では、人気順を超える情報は確認できていない。予想(印)として出したものではない。版 ${x['AI指数の版'] || ''}、学習 ${x['AI指数の学習データ'] || ''}。` + (x['AI指数の仮定'] ? `入力の仮定: ${x['AI指数の仮定']}。` : '') + (x['頭数_登録'] && x['状態'] !== '結果確定' ? `登録 ${x['頭数_登録']}頭で計算(出走は最大18頭)。` : '');
     d.appendChild(t);
     for (const r of (rows('notes') || []).filter((n) => n.race_key === key() && n['種類'] === 'AI 指数の訂正')) {
       const c = document.createElement('div'); c.style.margin = '6px 0 0'; c.style.fontWeight = '600'; c.textContent = r['本文']; d.appendChild(c);

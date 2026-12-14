@@ -52,6 +52,7 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 - データファイル(attached file)は、ページを開ける人なら誰でも全行を読める。
 - AI 指数は build.py の AI_INDEX['files'] に、レースごとに使う出力ファイル名を書く(先頭からあるものを使う)。新しい版に切り替えるときはここを書き換える。
 
+- 2026-12-14: 朝日杯FS 2026 を追加(暫定 AI 指数、特別登録19頭、races/asahifs_2026/aiindex/out/ai_index_asahifs2026_1214.csv、claude/race-asahifs_2026-aiindex 51cc70f)。build.py の RACES_AI_ONLY(歴代・検証なしのレース用)で、最新日付の ai_index_asahifs2026_MMDD.csv(_fixed があれば優先)を読む。結果は races/asahifs_2026/data/result_2026.csv があれば自動で入る。検算 45件すべて一致。
 ## 掲載予定のレース
 - 朝日杯FS 2026(レース別チャット session_01MC3bAJtjJiY2gVadPBcQem、2026-12-14 連絡)。読み元:
   - AI 指数: races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex、CSV 名は追って連絡)
