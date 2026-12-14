@@ -28,4 +28,5 @@
 
 ## 状況
 (レース別チャットが更新する)
+- 2026-12-14 17:0x JST 分析担当: 準備完了(claude/race-asahifs_2026-analysis 8eac333)。手順は races/asahifs_2026/analysis/README.md、比較は analysis/scripts/compare.py(阪神JF J-30 の数値を再現)。レース後に、最終参考表示の AI指数CSV(パス・コミット)と、並べた単勝・人気の CSV(時刻)を渡す。
 - 2026-12-14 17:0x JST 立ち上げ: ブランチ claude/race-asahifs_2026 を作成。配下に AI指数担当・分析担当のチャットを立て、予定タスク5件を設定。出力の場所: AI 指数は races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex)、外れの分析は races/asahifs_2026/analysis/(ブランチ claude/race-asahifs_2026-analysis)、当日の参考表示・結果は races/asahifs_2026/data・out(このブランチ)。
