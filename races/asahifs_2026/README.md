@@ -10,8 +10,8 @@
 ## 配下のチャット(ユーザー指示 2026-12-14。報告先はレース別チャット session_01MC3bAJtjJiY2gVadPBcQem)
 | 役割 | セッション | ブランチ | 内容 |
 |---|---|---|---|
-| AI指数担当 | (立ち上げ後に記入) | claude/race-asahifs_2026-aiindex | 既存の AI 指数(regression+v2+ped、オッズ・人気は過去走も不使用)を登録馬・出馬表に適用し、AI 指数と押し上げ・押し下げの要因を出す。登録馬の戦績・血統の追加取得を含む。モデル自体は変えない |
-| 分析担当 | (立ち上げ後に記入) | claude/race-asahifs_2026-analysis | レース後に models/error_analysis の手順(run_cycle.sh・post_race.py)で AI 指数の外れを分析し、LEDGER に追記。順位(Spearman 等)と確率(PL・3着内LL)を並べる |
+| AI指数担当 | session_01MC3bAH4D26kcnpPUQheNYL | claude/race-asahifs_2026-aiindex | 既存の AI 指数(regression+v2+ped、オッズ・人気は過去走も不使用)を登録馬・出馬表に適用し、AI 指数と押し上げ・押し下げの要因を出す。登録馬の戦績・血統の追加取得を含む。モデル自体は変えない |
+| 分析担当 | session_01MC3bAGZjzfKUJRSchnkEf9 | claude/race-asahifs_2026-analysis | レース後に models/error_analysis の手順(run_cycle.sh・post_race.py)で AI 指数の外れを分析し、LEDGER に追記。順位(Spearman 等)と確率(PL・3着内LL)を並べる |
 
 - 当日運用・振り返りはレース別チャットが raceday・review サブエージェントで行う(阪神JF 2026 と同じ)。
 - 予想の出し方: オッズを使わない AI 指数を参考表示する。印・買い目は出さない(ユーザーの指示があれば変える)。
@@ -20,11 +20,12 @@
 | 日時 | 内容 | 予定タスクID |
 |---|---|---|
 | 12/14〜 | AI指数担当: 登録馬19頭のデータ取得と暫定の AI 指数 | (手動) |
-| 12/17(木) 18:00 | 出馬表(枠順未定)の確認、出走馬の確定、AI 指数の更新依頼 | (設定後に記入) |
-| 12/18(金) 18:00 | 枠順確定の確認(JRA)、AI 指数の再計算依頼、発走時刻の確認 | (設定後に記入) |
-| 12/19(土) 20:00 | 前日オッズの取得、AI 指数と並べて参考表示 | (設定後に記入) |
-| 12/20(日) 14:30(仮) | 当日馬体重(出馬表と全頭照合、K-33)で再計算、最終の参考表示。時刻は統括室経由でユーザーの都合を確認して決める | (設定後に記入) |
-| 12/20(日) 18:00 | 結果の取り込み、振り返り、分析担当へ外れの分析を依頼 | (設定後に記入) |
+| 12/17(木) 18:00 | 出馬表(枠順未定)の確認、出走馬の確定、AI 指数の更新依頼 | trig_01BZ6b9uaVsGJt9quG5n9fR1 |
+| 12/18(金) 18:00 | 枠順確定の確認(JRA)、AI 指数の再計算依頼、発走時刻の確認 | trig_01TDow8HvXHwy15DbX6ycp5F |
+| 12/19(土) 20:00 | 前日オッズの取得、AI 指数と並べて参考表示 | trig_017gzxWAtvCfpw4PwxqgGNiW |
+| 12/20(日) 14:30(仮) | 当日馬体重(出馬表と全頭照合、K-33)で再計算、最終の参考表示。時刻は統括室経由でユーザーの都合を確認して決める | trig_01DSHpNnVceb34BG8FPDmEZt |
+| 12/20(日) 18:00 | 結果の取り込み、振り返り、分析担当へ外れの分析を依頼 | trig_01B8qNSEyoYbiWur15CDSPQp |
 
 ## 状況
 (レース別チャットが更新する)
+- 2026-12-14 17:0x JST 立ち上げ: ブランチ claude/race-asahifs_2026 を作成。配下に AI指数担当・分析担当のチャットを立て、予定タスク5件を設定。出力の場所: AI 指数は races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex)、外れの分析は races/asahifs_2026/analysis/(ブランチ claude/race-asahifs_2026-analysis)、当日の参考表示・結果は races/asahifs_2026/data・out(このブランチ)。
