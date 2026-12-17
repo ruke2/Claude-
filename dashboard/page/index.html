@@ -468,7 +468,7 @@
     if (!x || !x['AI指数']) return;
     const d = document.createElement('div'); d.className = 'banner';
     const t = document.createElement('div');
-    t.textContent = `参考値。AIモデル部の評価では、人気順を超える情報は確認できていない。予想(印)として出したものではない。版 ${x['AI指数の版'] || ''}、学習 ${x['AI指数の学習データ'] || ''}。` + (x['AI指数の仮定'] ? `入力の仮定: ${x['AI指数の仮定']}。` : '') + (x['頭数_登録'] && x['状態'] !== '結果確定' ? `登録 ${x['頭数_登録']}頭で計算(出走は最大18頭)。` : '');
+    t.textContent = `参考値。AIモデル部の評価では、人気順を超える情報は確認できていない。予想(印)として出したものではない。版 ${x['AI指数の版'] || ''}、学習 ${x['AI指数の学習データ'] || ''}。` + (x['AI指数の仮定'] ? `入力の仮定: ${x['AI指数の仮定']}。` : '') + (x['頭数_登録'] && x['状態'] !== '結果確定' ? `${x['頭数_登録']}頭で計算。` : '');
     d.appendChild(t);
     for (const r of (rows('notes') || []).filter((n) => n.race_key === key() && n['種類'] === 'AI 指数の訂正')) {
       const c = document.createElement('div'); c.style.margin = '6px 0 0'; c.style.fontWeight = '600'; c.textContent = r['本文']; d.appendChild(c);
