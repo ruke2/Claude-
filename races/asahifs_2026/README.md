@@ -28,6 +28,7 @@
 
 ## 状況
 (レース別チャットが更新する)
+- 2026-12-17 18:0x JST 出馬表(枠順未確定): JRA 出馬表 https://www.jra.go.jp/JRADB/accessD.html?CNAME=pw01dde0109202605061120261220/A0 を保存(data/raw/jra_shutuba_afs2026_20261217.html、.gitignore で除外)し data/umaban_1217.csv(18頭、scripts/parse_shutuba.py は阪神JF 版の複製)を作成。保存 HTML の行(18)と馬名の並びを assert で全頭照合。発走 15時40分。特別登録19頭との差: フィリオソラーレ(暫定 AI 1位)が出馬表に無い。回避か除外かは JRA のページで確認できていない(登録ページは締切時点の19頭のまま)。騎手は暫定版の仮定(前走騎手)と9頭で違う(レッチュベルク 坂井瑠星、トウシンマジック 武豊、ブレイクソロ 横山武史 など)。記号: ホウキフジ ブリンカー着用。AI指数担当へ 18頭・実際の騎手での更新を依頼。
 - 2026-12-14 17:3x JST データ部: 歴代結果 data/afs_results_2006_2025.csv(321行・20回、JRA 公式)、data/race_ids.csv。施行場は 2006〜2013年 中山芝1600外、2014年〜 阪神芝1600外、2024年のみ京都芝1600外(KNOWLEDGE A-01)。race_id は未照合。
 - 2026-12-14 17:1x JST AI指数担当: 暫定 AI 指数(特別登録19頭、regression+v2+ped、モデル不変)。races/asahifs_2026/aiindex/out/ai_index_asahifs2026_1214.csv(claude/race-asahifs_2026-aiindex 51cc70f)。上位5: フィリオソラーレ 57.6(勝率 .110)、レッチュベルク 55.7、イッペイ 55.1、ブルージェイ 54.3、トウシンマジック 54.2。レース別チャットで検算: 19頭・AI勝率合計 1.000・AI3着内率合計 3.000。仮定: 馬番は仮番、騎手は前走騎手、馬体重は前走値、馬場は良。騎手を全頭欠損にした感度確認で順位の Spearman 0.926。人気順を超える情報は確認されていない(K-29)ので参考値。
 - 2026-12-14 17:0x JST 分析担当: 準備完了(claude/race-asahifs_2026-analysis 8eac333)。手順は races/asahifs_2026/analysis/README.md、比較は analysis/scripts/compare.py(阪神JF J-30 の数値を再現)。レース後に、最終参考表示の AI指数CSV(パス・コミット)と、並べた単勝・人気の CSV(時刻)を渡す。
