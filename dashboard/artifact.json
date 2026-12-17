@@ -2,7 +2,7 @@
   "url": "https://claude.ai/artifact/WZq7oFYuadVK5agPhsqZ45",
   "type": "Data(Dashboard)",
   "assets": {
-    "races": "/_blob/821fc0531361823ca8fd17cb403e0e41",
+    "races": "/_blob/402cd9dccc9b2797226ec2645c5ededb",
     "picks": "/_blob/f19a37043c6a3890a4fd6c68300071cf",
     "history_races": "/_blob/c75215c081e975cff7c1ceec3179d33f",
     "history_runners": "/_blob/97a89ab2f9efd37e00b5ed8c81d452da",
@@ -10,8 +10,8 @@
     "live_eval": "/_blob/a47feb36f66123f8686a5e9efad5025c",
     "bets": "/_blob/f0cf250cbcbc4ade9ed2584277c2246a",
     "notes": "/_blob/48783f5ee1cb0b2185b65ebd410caeae",
-    "sources": "/_blob/e72b0c10f4aeb3df2602769c0b5a1220",
-    "checks": "/_blob/47d05b560b500adfded6542b2db6c1dc",
+    "sources": "/_blob/953627b6fa49cec05ed39dbf2689a41a",
+    "checks": "/_blob/bd3e79a9d42187884c061ef49f173d27",
     "ai_eval": "/_blob/685c4aa000d6f6d9736b658f81f3f371"
   }
 }

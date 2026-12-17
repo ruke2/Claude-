@@ -828,6 +828,16 @@ def ai_only(o, cfg, tmp):
         if col in a.columns:
             vc = a[col].fillna('(空)').value_counts()
             assum.append(f"{col.replace('_由来', '')}: " + '、'.join(f'{k} {v}頭' for k, v in vc.items()))
+    # 騎手を同じ日付の出馬表(data/umaban_MMDD.csv)と照合する。全頭一致なら、由来の列より照合結果を表示する
+    um = f'umaban_{day}.csv'
+    if um in ls(ref, f'{d}/data') and '騎手' in a.columns:
+        u = csv(ref, f'{d}/data/{um}').set_index('馬名')
+        same = all(h in u.index and str(u.loc[h, '騎手']).replace(' ', '') == str(j).replace(' ', '') for h, j in zip(a['馬名'], a['騎手']))
+        o.check(race, f'AI 指数の騎手が出馬表 {um} と全頭一致', True, same)
+        if same:
+            assum = [x for x in assum if not x.startswith('騎手')]
+            src_jk = a['騎手_由来'].iloc[0] if '騎手_由来' in a.columns else ''
+            assum.insert(0, f"騎手: 出馬表 {um} と{len(a)}頭一致(ファイルの由来列は「{src_jk}」と表示されているが、値は出馬表のもの)")
     has_odds = '単勝' in a.columns and a['単勝'].notna().any()
     pop = next((c for c in ['人気', '人気_y', '人気_x'] if c in a.columns), None)
     mk = {}
