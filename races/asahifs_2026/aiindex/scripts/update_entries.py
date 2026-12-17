@@ -67,6 +67,7 @@ for i, x in u.iterrows():
     if x.get('枠', ''): h['枠'] = int(float(x['枠']))
     if x.get('騎手', ''):
         h['騎手'] = x['騎手']; h['騎手ID'] = str(jk[norm(x['騎手'])]) if norm(x['騎手']) in jk.index else ''
+        h['騎手_由来'] = '出馬表'  # 朝日杯 2026 で追加: build_entries.py の 前走の騎手(仮定) が残らないようにする(12/17 の表示誤りの修正)
     bw, dbw = None, None
     m = re.match(r'\s*(\d+)\s*(?:\(([+-]?\d+)\))?', x.get('馬体重', ''))
     if m:
