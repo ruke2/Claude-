@@ -834,10 +834,13 @@ def ai_only(o, cfg, tmp):
         u = csv(ref, f'{d}/data/{um}').set_index('馬名')
         same = all(h in u.index and str(u.loc[h, '騎手']).replace(' ', '') == str(j).replace(' ', '') for h, j in zip(a['馬名'], a['騎手']))
         o.check(race, f'AI 指数の騎手が出馬表 {um} と全頭一致', True, same)
+        if a['馬番'].notna().all() and '馬番' in u.columns and u['馬番'].notna().all():
+            o.check(race, f'AI 指数の馬番が出馬表 {um} と全頭一致', True,
+                    all(h in u.index and int(u.loc[h, '馬番']) == int(n) for h, n in zip(a['馬名'], a['馬番'])))
         if same:
             assum = [x for x in assum if not x.startswith('騎手')]
             src_jk = a['騎手_由来'].iloc[0] if '騎手_由来' in a.columns else ''
-            assum.insert(0, f"騎手: 出馬表 {um} と{len(a)}頭一致(ファイルの由来列は「{src_jk}」と表示されているが、値は出馬表のもの)")
+            assum.insert(0, f"騎手: 出馬表 {um} と{len(a)}頭一致" + ('' if '出馬表' in str(src_jk) else f"(ファイルの由来列は「{src_jk}」と表示されているが、値は出馬表のもの)"))
     has_odds = '単勝' in a.columns and a['単勝'].notna().any()
     pop = next((c for c in ['人気', '人気_y', '人気_x'] if c in a.columns), None)
     mk = {}
