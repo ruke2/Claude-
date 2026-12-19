@@ -14,6 +14,8 @@ from features import load_runs, load_ped, RESULT_COLS
 from features_v3 import build_v3, FSET3
 
 FE = FSET3['V3-all']
+LAP = '--lap' in sys.argv  # 監査 中3: 対象レースのラップ・頭数・天候も消す
+RCOLS = RESULT_COLS + (['ラップ', '頭数', '天候'] if LAP else [])
 PED = load_ped()
 runs = load_runs()
 CACHE = HERE + '/out/features_v3.pkl'
@@ -32,7 +34,7 @@ rows = []
 for D, keys in dates.groupby(dates).groups.items():
     tgt = runs[runs['race_key'].isin(keys)].copy()
     keep_scr = tgt['着順'].astype(str).str.contains('取消|除外')
-    for c in RESULT_COLS:
+    for c in RCOLS:
         if c in tgt.columns:
             tgt[c] = tgt[c].where(keep_scr, np.nan) if c == '着順' else np.nan
     tgt.loc[~keep_scr, '着順'] = ''
@@ -51,7 +53,7 @@ for D, keys in dates.groupby(dates).groups.items():
                      'mismatch': int((~np.asarray(same)).sum())})
     print(D.date(), len(keys), flush=True)
 r = pd.DataFrame(rows)
-r.to_csv(HERE + '/out/leak_check_v3.csv', index=False, encoding='utf-8-sig')
+r.to_csv(HERE + ('/out/leak_check_v3_lap.csv' if LAP else '/out/leak_check_v3.csv'), index=False, encoding='utf-8-sig')
 s = r.groupby('feature')['mismatch'].sum()
 print('races', len(pick), '(OP・重賞', len(p1), ') dates', r['date'].nunique(), 'rows', int(r.drop_duplicates('date')['rows'].sum()),
       'features', len(FE), 'total mismatches', int(s.sum()))

@@ -86,7 +86,7 @@ assert abs(out['AI勝率'].sum() - 1) < 1e-9 and abs(out['AI3着内率'].sum() -
 assert sorted(out['AI順位']) == list(range(1, n + 1))
 ok = out['AI指数'].between(0.01, 99.99)
 assert (out.loc[ok, '要素_合計'] - (out.loc[ok, 'AI指数'] - 50)).abs().max() < 1e-6
-out['版'] = f'v3({ver})'
+out['版'] = f'v3({ver})・採用条件を満たさない(参考)'
 out.to_csv(pub, index=False, encoding='utf-8-sig')
 out[['馬番', '馬名', 'AI順位', 'AI指数'] + GE].set_axis(['馬番', '馬名', 'AI順位', 'AI指数'] + FA.ORDER + ['合計'], axis=1).round(3).to_csv(HERE + f'/out/factors_{name}_v3_{tag}.csv', index=False, encoding='utf-8-sig')
 json.dump({'version': ver, 'rounds': it, 'a': a, 'sigma': sig, 'train_rows': len(hist), 'train_max_date': str(hist['date'].max()), 'n_feats': len(feats)},
