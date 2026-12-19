@@ -66,6 +66,8 @@
 .kd .ai-list .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kd .ai-list .val{text-align:right}
 .kd .ai-list .why{grid-column:2 / -1;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);padding-bottom:8px;border-bottom:1px solid var(--color-border-line);margin-bottom:6px}
+.kd .ai-list .why .comment{color:var(--color-fg);font-size:var(--cds-font-size-body);margin:2px 0 4px;line-height:1.6}
+.kd .ai-list .why details summary{cursor:pointer;color:var(--color-fg-muted)}
 .kd .ai-list .why b{font-weight:var(--cds-font-weight-medium);color:var(--color-fg)}
 .kd .ai-track{position:relative;height:16px}
 .kd .ai-eval{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:var(--cds-gap-lg)}
@@ -470,6 +472,11 @@
     const t = document.createElement('div');
     t.textContent = `参考値。AIモデル部の評価では、人気順を超える情報は確認できていない。予想(印)として出したものではない。版 ${x['AI指数の版'] || ''}、学習 ${x['AI指数の学習データ'] || ''}。` + (x['AI指数の仮定'] ? `入力の仮定: ${x['AI指数の仮定']}。` : '') + (x['頭数_登録'] && x['状態'] !== '結果確定' ? `${x['頭数_登録']}頭で計算。` : '');
     d.appendChild(t);
+    for (const r of (rows('notes') || []).filter((n) => n.race_key === key() && n['種類'] === 'AI 指数の見立て')) {
+      const c = document.createElement('div'); c.style.margin = '8px 0'; c.style.whiteSpace = 'pre-wrap'; c.style.fontSize = 'var(--cds-font-size-body)'; c.textContent = r['本文'];
+      const ci = document.createElement('div'); ci.className = 'cap'; ci.textContent = `全体の見立て(出典: ${r['出典']})`;
+      d.append(ci, c);
+    }
     for (const r of (rows('notes') || []).filter((n) => n.race_key === key() && n['種類'] === 'AI 指数の訂正')) {
       const c = document.createElement('div'); c.style.margin = '6px 0 0'; c.style.fontWeight = '600'; c.textContent = r['本文']; d.appendChild(c);
     }
@@ -501,7 +508,10 @@
       const up = document.createElement('div'); const ub = document.createElement('b'); ub.textContent = '押し上げ: '; up.append(ub, String(r['押し上げた要因'] || '—').split('; ').join('、'));
       const dn = document.createElement('div'); const db = document.createElement('b'); db.textContent = '押し下げ: '; dn.append(db, String(r['押し下げた要因'] || '—').split('; ').join('、'));
       const pr = document.createElement('div'); pr.textContent = `AI勝率 ${fmt(r['AI勝率%'], 1)}%・AI3着内率 ${fmt(r['AI3着内率%'], 1)}%` + (r['人気'] != null ? `・単勝 ${fmt(r['単勝オッズ'], 1)}倍(${r['人気']}番人気)` : '');
-      why.append(pr, up, dn);
+      if (r['短評']) { const c = document.createElement('div'); c.className = 'comment'; c.textContent = r['短評']; why.append(c); }
+      why.append(pr);
+      const det = document.createElement('details'); const sm = document.createElement('summary'); sm.textContent = '要因の数値(SHAP 値)';
+      det.append(sm, up, dn); why.append(det);
       el.append(rk, nm, tr, v, why);
     }
   });
@@ -626,7 +636,7 @@
   // ---------- 詳細(折りたたみ)
   dash.draw('decision', (el) => {
     el.replaceChildren();
-    const want = ['判断', '予想の記録', 'モデルの判断', 'AI 指数の訂正', 'AI 指数の扱い', '状況', 'AI 指数の状況', '買い目の記録'];
+    const want = ['判断', '予想の記録', 'モデルの判断', 'AI 指数の見立て', 'AI 指数の訂正', 'AI 指数の扱い', '状況', 'AI 指数の状況', '買い目の記録'];
     const n = (rows('notes') || []).filter((r) => r.race_key === key() && want.includes(r['種類'])).sort((a, b) => want.indexOf(a['種類']) - want.indexOf(b['種類']));
     for (const r of n) {
       const q = document.createElement('div'); q.className = 'quote' + (r['種類'] === '判断' ? ' key' : '');
@@ -689,7 +699,7 @@
   });
   dash.draw('memo', (el) => {
     el.replaceChildren();
-    const skip = ['判断', '予想の記録', 'モデルの判断', 'AI 指数の訂正', 'AI 指数の扱い', '状況', 'AI 指数の状況', '買い目の記録'];
+    const skip = ['判断', '予想の記録', 'モデルの判断', 'AI 指数の見立て', 'AI 指数の訂正', 'AI 指数の扱い', '状況', 'AI 指数の状況', '買い目の記録'];
     const n = (rows('notes') || []).filter((r) => r.race_key === key() && !skip.includes(r['種類']));
     for (const r of n) {
       const q = document.createElement('div'); q.className = 'quote';
