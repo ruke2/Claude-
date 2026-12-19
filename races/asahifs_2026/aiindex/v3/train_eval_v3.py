@@ -56,8 +56,11 @@ def top8(d, col):
     return float(np.mean([(g['fin'].fillna(99).values[np.argsort(-g[col].values, kind='stable')[:8]] <= 3).sum() for _, g in d.groupby('race_key', sort=False)]))
 
 
-choice = {}
-for c, feats in FSET3.items():
+CH = OUT + 'model_choice_v3.json'
+_saved = json.load(open(CH)) if os.path.exists(CH) else {}
+RESUME = all(c in _saved and 'a_2026' in _saved[c] for c in FSET3)  # 実行時間の上限で止まったときの再開用: 2022年の選択と a を読み直す(計算は同じ)
+choice = dict(_saved) if RESUME else {}
+for c, feats in ({} if RESUME else FSET3).items():
     m1, it = train(tr1, 'regression', valid=va, feats=feats)
     s_va = m1.predict(va[feats], raw_score=True)
     rkv = va['race_key'].values
@@ -67,6 +70,8 @@ for c, feats in FSET3.items():
                  'Spearman_2022': float(rm['Spearman']), 'NDCG3_2022': float(rm['NDCG@3']), 'n_feats': len(feats)}
     print(c, choice[c], flush=True)
 chosen = max(FSET3, key=lambda k: choice[k]['Spearman_2022'])
+if RESUME:
+    assert choice['chosen'] == chosen
 choice['chosen'] = chosen
 json.dump(choice, open(OUT + 'model_choice_v3.json', 'w'), ensure_ascii=False, indent=1)
 print('chosen', chosen, flush=True)
@@ -75,6 +80,8 @@ subsets = lambda d, ho: {'芝(主)': (d['turf'] == 1).values & ho, '全体(芝+�
 ranks, probs, pr, A = [], [], {}, {}
 v25 = f[f['season'] == 2025]
 for c, feats in FSET3.items():  # 2026年の確認用の a・σ(README 7章 必須2: 2015〜2024年で学習→2025年で推定)
+    if RESUME:
+        A[('2023-2025', c)] = choice[c]['a']; A[('2026', c)] = choice[c]['a_2026']; continue
     m, _ = train(f[f['season'] <= 2024], 'regression', rounds=choice[c]['best_iter'], feats=feats)
     s25 = m.predict(v25[feats], raw_score=True)
     A[('2023-2025', c)] = choice[c]['a']
@@ -85,6 +92,11 @@ json.dump(choice, open(OUT + 'model_choice_v3.json', 'w'), ensure_ascii=False, i
 for period, trn, tst in [('2023-2025', tr2, te), ('2026', tr3, y26)]:
     ho = has_odds[tst.index]
     for c, feats in FSET3.items():
+        pk = OUT + f'part_{period}_{c}.pkl'  # 途中保存(コミットしない)
+        if os.path.exists(pk):
+            s, rk_, pb_ = pd.read_pickle(pk); pr[(period, c)] = s; ranks += rk_; probs += pb_
+            print(period, c, 'resumed', flush=True); continue
+        n_r, n_p = len(ranks), len(probs)
         m, _ = train(trn, 'regression', rounds=choice[c]['best_iter'], feats=feats)
         s = m.predict(tst[feats], raw_score=True)
         pr[(period, c)] = s
@@ -96,6 +108,7 @@ for period, trn, tst in [('2023-2025', tr2, te), ('2026', tr3, y26)]:
                           'PL/レース': r['pl'].mean(), '3着内LL': r['ll3'].sum(), '3着内LL/頭': r['ll3'].sum() / r['n'].sum()})
             if c == 'C0':
                 pm = rank_metrics(x.assign(pop=-x['odds']), 'pop'); pm['上位8頭の3着内数'] = top8(x.assign(pop=-x['odds']), 'pop'); pm.update({'期間': period, '対象': lab, 'model': '人気順', 'レース数': x['race_key'].nunique()}); ranks.append(pm)
+        pd.to_pickle((s, ranks[n_r:], probs[n_p:]), pk)
         print(period, c, 'done', round(time.time() - t0), 's', flush=True)
 pd.DataFrame(ranks).to_csv(OUT + 'eval_v3_rank.csv', index=False, encoding='utf-8-sig')
 pd.DataFrame(probs).to_csv(OUT + 'eval_v3_prob.csv', index=False, encoding='utf-8-sig')
