@@ -50,7 +50,8 @@
 - 歓声: "Arrowhead Stadium crowd noise" by Kj1595（CC BY-SA 4.0）https://commons.wikimedia.org/wiki/File:Arrowhead_Stadium_crowd_noise.wav を切り出し・モノラル化して `js/audio-data.js` に収録。この音源部分は CC BY-SA 4.0 で提供する
 - ファンファーレ: "Call to the Post (First Call)" U.S. Army Bands Online（米国政府の著作物・パブリックドメイン）https://archive.org/details/CallToThePostFirstCall を `js/audio-data.js` に収録
 - 芝・砂・空のテクスチャ: [Poly Haven](https://polyhaven.com/)（CC0）の leafy_grass, grass_ground, park_sand, damp_sand, kloofendal_48d_partly_cloudy_puresky を縮小・色調補正して `assets/` に収録
-- 馬のモデル: [“Horse” by Henry S](https://sketchfab.com/3d-models/horse-a6f860e43e364619bccb174a1ac7d0c9)（Sketchfab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。FBX を glb に変換し、ギャロップ・待機・常歩のアニメーションだけを残した。白斑を除いて毛色を塗り替えられるテクスチャに加工し、ウエスタン鞍は外してレース用の鞍とゼッケンに差し替えている（`assets/horse.glb` ほか）
+- 馬の形: [“Bay Horse” by Grab3D](https://grab3d.com/models/animals/horse/)（[CC0](https://creativecommons.org/publicdomain/zero/1.0/)）。73万ポリゴンを約3.3万に減らし、テクスチャを 2048px にした。毛色を塗り替えるため、元の色から毛並みの濃淡と黒い部分（たてがみ・尾・脚先）を取り出したテクスチャに加工している（`assets/horse2.glb`・`horse2_data.jpg`・`horse2_n.jpg`）
+- 馬の骨組みと動き: [“Horse” by Henry S](https://sketchfab.com/3d-models/horse-a6f860e43e364619bccb174a1ac7d0c9)（Sketchfab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）の骨組みと、ギャロップ・待機・常歩のアニメーション。立ち姿で上の形と位置を合わせ、近い頂点の重みを移した（`assets/horse.glb` は以前の形）
 - 騎手のモデル: 手続き生成（`js/horse3d.js`）
 - 効果音: WebAudio で合成（音源ファイルなし）
 - 実在の騎手: `js/realjockeys.js`。JRA公式「2026年度 リーディングジョッキー（全国）」（2026年11月15日現在）の上位39人の名前・所属・生年・初免許年・2026年の成績。ゲーム内の腕前はその勝率と勝利数から換算したもので、ゲーム内の成績・出来事はすべて架空。物語に出てくる同期・兄弟子は架空の騎手

@@ -1,7 +1,10 @@
 // ===== 実物の馬モデル（glb）を使う =====
-// モデル: "Horse" by Henry S（Sketchfab, CC BY 4.0）
-// https://sketchfab.com/3d-models/horse-a6f860e43e364619bccb174a1ac7d0c9
-// FBX を glb に変換し、毛色を塗り替えられるように白斑を除いたテクスチャを用意している。
+// 形：Grab3D「Bay Horse」（CC0） https://grab3d.com/models/animals/horse/
+//   73万ポリゴンを約3.3万に減らし、テクスチャを 2048px にした。
+// 骨組みと動き（待機・常歩・襲歩）："Horse" by Henry S（Sketchfab, CC BY 4.0）
+//   https://sketchfab.com/3d-models/horse-a6f860e43e364619bccb174a1ac7d0c9
+//   立ち姿で位置を合わせ、近い頂点の重みを新しい形に移した。
+// 毛色を塗り替えるため、元の色から「毛並みの濃淡（R）」と「黒い部分＝たてがみ・尾・脚先（G）」を取り出したテクスチャを使う。
 (function () {
   const T = THREE;
   const ASSET = (window.ASSET_BASE || 'assets/');
@@ -23,7 +26,7 @@
       const onLoad = (g) => {
         const clips = {}; g.animations.forEach(a => clips[a.name] = a);
         G = { scene: g.scene, clips, tex: {
-          coat: tex('horse_coat.jpg'), coatN: tex('horse_n.jpg', false),
+          coat: tex('horse2_data.jpg', false), coatN: tex('horse2_n.jpg', false),
           hair: tex('hair.png'), hairN: tex('hair_n.jpg', false), tack: tex('tack.jpg'),
         } };
         measure(G);
@@ -34,7 +37,7 @@
         const bin = atob(window.HORSE_GLB_B64); const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
         new T.GLTFLoader().parse(buf.buffer, '', onLoad, fail);
-      } else new T.GLTFLoader().load(ASSET + 'horse.glb', onLoad, undefined, fail);
+      } else new T.GLTFLoader().load(ASSET + 'horse2.glb', onLoad, undefined, fail);
     });
     return loading;
   }
@@ -82,6 +85,11 @@
       const t = Math.min(1, Math.max(0, (0.62 - g.y) / 0.24)); low[i] = t * t * (3 - 2 * t);
     }
     G.bodyHalfWidth = hw;
+    // 尻の後ろの端（ここより後ろは尾）
+    let rump = Infinity; for (let i = 0; i < P.count; i += 3) { v.fromBufferAttribute(P, i); body.boneTransform(i, v); v.applyMatrix4(body.matrixWorld); const g = toGame(v); if (g.y > top - 0.15 && g.y < top + 0.1 && Math.abs(g.z) < 0.1) rump = Math.min(rump, g.x); }
+    G.rumpX = rump;
+    // 尾の骨の待機姿勢（走るときに尾が上がりすぎないよう、少しこちらへ戻す）
+    G.tailIdle = {}; Object.keys(bones).filter(n => /Tail/.test(n)).forEach(n => { G.tailIdle[n] = bones[n].quaternion.clone(); });
     body.geometry.setAttribute('aLow', new T.BufferAttribute(low, 1));
     // 模様のための頂点ごとの情報：立ち姿での位置（ゲーム座標）と、どの脚か（0左前 1右前 2左後 3右後、脚でなければ -1）
     const gp = new Float32Array(P.count * 3), leg = new Float32Array(P.count);
@@ -113,8 +121,8 @@
   // mk：{ face:[t0,t1,w0,w1], star:半径, socks:[左前,右前,左後,右後の白の高さm], dapple:0〜1, spots:0〜1, pinto:0〜1, white:0/1, tint:-1〜1, seed }
   function coatMaterial(coat, mk) {
     mk = mk || {};
-    const c = new T.Color(coat.body).multiplyScalar(1.25 * (1 + (mk.tint || 0) * 0.12));
-    const m = new T.MeshStandardMaterial({ map: G.tex.coat, normalMap: G.tex.coatN, color: c, roughness: 0.56, metalness: 0.0 });
+    const c = new T.Color(coat.body).multiplyScalar(1.1 * (1 + (mk.tint || 0) * 0.12));
+    const m = new T.MeshStandardMaterial({ map: G.tex.coat, normalMap: G.tex.coatN, normalScale: new T.Vector2(0.9, -0.9), color: c, roughness: 0.5, metalness: 0.0 });
     const pts = new T.Color(coat.points);
     const U = {
       uPoints: { value: pts },
@@ -125,6 +133,8 @@
       uSeed: { value: mk.seed || 0 },
       uPintoC: { value: new T.Color(mk.pintoC || '#5a3a24') },
       uFN: { value: new T.Vector4(G.face.F[0], G.face.F[1], G.face.N[0], G.face.N[1]) },
+      uMane: { value: new T.Color(coat.mane) },
+      uRump: { value: G.rumpX || -1 },
     };
     m.userData.U = U;
     m.onBeforeCompile = (sh) => {
@@ -133,16 +143,19 @@
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLow = aLow; vGP = aGP; vLeg = aLeg;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying float vLow; varying vec3 vGP; varying float vLeg;
-uniform vec3 uPoints; uniform vec3 uPintoC; uniform vec4 uFace; uniform float uStar; uniform vec4 uSocks; uniform vec4 uPat; uniform float uSeed; uniform vec4 uFN;
+uniform vec3 uPoints; uniform vec3 uPintoC; uniform vec3 uMane; uniform float uRump; uniform vec4 uFace; uniform float uStar; uniform vec4 uSocks; uniform vec4 uPat; uniform float uSeed; uniform vec4 uFN;
 float hh3(vec3 p){ p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hh3(i), hh3(i + vec3(1,0,0)), f.x), mix(hh3(i + vec3(0,1,0)), hh3(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(hh3(i + vec3(0,0,1)), hh3(i + vec3(1,0,1)), f.x), mix(hh3(i + vec3(0,1,1)), hh3(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
-        .replace('#include <map_fragment>', `#include <map_fragment>
-vec3 tx = diffuseColor.rgb / max(diffuse, vec3(0.001)); // 毛並みの濃淡（テクスチャ）だけを取り出す
+        .replace('#include <map_fragment>', `vec4 dt = texture2D(map, vUv);
+float detail = dt.r * 2.0, pm = dt.g; // R：毛並みの濃淡（1が平均） G：黒い部分（たてがみ・尾・脚先・蹄・目）
+vec3 tx = vec3(detail);
 vec3 P = vGP + vec3(uSeed * 3.1, uSeed * 1.7, 0.0);
-// 脚先・たてがみ側の濃い色（鹿毛など）
-diffuseColor.rgb = mix(diffuseColor.rgb, uPoints * tx * 1.2, vLow);
+// 黒い部分の色：首の上のたてがみと尾はたてがみの色、頭（目・鼻）はごく暗く、脚先・蹄は四肢の色
+bool maneArea = (vGP.y > 1.05 && vGP.x < uFN.x - 0.08) || vGP.x < uRump;
+vec3 ptsC = maneArea ? uMane : (vGP.x > uFN.x - 0.08 && vGP.y > 1.0 ? uPoints * 0.45 : uPoints);
+diffuseColor.rgb = mix(diffuse, ptsC, pm) * detail;
 // 芦毛：まだらの連銭模様（明るい輪と灰色）と、年を重ねた馬の小さな斑点
 if (uPat.x > 0.0) { float n = vn3(P * 9.0); float ring = smoothstep(0.42, 0.62, n) * (1.0 - vLow); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(1.0, 1.35, ring) + vec3(0.04), uPat.x * ring); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.72, uPat.x * (1.0 - ring) * 0.35 * (1.0 - vLow)); }
 if (uPat.y > 0.0) { float sp = step(0.86, vn3(P * 46.0)) * (1.0 - vLow * 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.24, 0.2) * tx, uPat.y * sp); }
@@ -242,6 +255,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, W, clamp(white, 0.0, 1.0));`);
     const walk = G.clips['Walk'] ? mixer.clipAction(G.clips['Walk']) : null; if (walk) walk.play();
     const bones = {}; o.traverse(n => { if (n.isBone) bones[n.name] = n; });
     const b1 = bones[G.anchorBone], b2 = bones[G.anchorBone2], jaw = bones[G.jawBone];
+    const tailBones = Object.keys(G.tailIdle || {}).map(n => bones[n]).filter(Boolean);
 
     // 鞍・ゼッケン・騎手（鞍の位置に毎フレーム合わせる）
     const g = Horse3D._geoms();
@@ -281,6 +295,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, W, clamp(white, 0.0, 1.0));`);
         gallop.time = (st.phase % 1) * gallop.getClip().duration;
         idle.time = (time % idle.getClip().duration);
         mixer.update(0);
+        // 尾：アニメーションのままだと長い尾が板のように真後ろへ上がるので、半分ほど垂らす
+        for (const b of tailBones) b.quaternion.slerp(G.tailIdle[b.name], 0.45);
         root.updateMatrixWorld(true);
         // 鞍の点（2つの骨から）と前後の傾き
         tv.copy(G.saddleOffset1); b1.localToWorld(tv); root.worldToLocal(tv);

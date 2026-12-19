@@ -144,7 +144,7 @@
       if (a === 'save') saveNow();
       if (a === 'export') exportSave();
       if (a === 'home') showWeek();
-      if (a === 'credit') modal(`<div class="small" style="line-height:1.8">歓声："Arrowhead Stadium crowd noise" by Kj1595（CC BY-SA 4.0、Wikimedia Commons）を切り出して使用<br>ファンファーレ："Call to the Post (First Call)" U.S. Army Bands Online（パブリックドメイン）<br>BGM："Green Hills" by Igor Gundarev（CC0、OpenGameArt）<br>馬のモデル："Horse" by Henry S（Sketchfab、CC BY 4.0）を変換・加工して使用<br>国内9場のコースの形：OpenStreetMap（© OpenStreetMap contributors、ODbL）の芝・ダートコースの線をもとに作成<br>芝・砂・空の画像：Poly Haven（CC0）</div><div class="choices"><button class="btn primary" id="m-ok">閉じる</button></div>`, () => { $('m-ok').onclick = closeModal; }, '素材のクレジット');
+      if (a === 'credit') modal(`<div class="small" style="line-height:1.8">歓声："Arrowhead Stadium crowd noise" by Kj1595（CC BY-SA 4.0、Wikimedia Commons）を切り出して使用<br>ファンファーレ："Call to the Post (First Call)" U.S. Army Bands Online（パブリックドメイン）<br>BGM："Green Hills" by Igor Gundarev（CC0、OpenGameArt）<br>馬の形："Bay Horse" by Grab3D（CC0）を軽量化して使用<br>馬の骨組みと動き："Horse" by Henry S（Sketchfab、CC BY 4.0）を変換・加工して使用<br>国内9場のコースの形：OpenStreetMap（© OpenStreetMap contributors、ODbL）の芝・ダートコースの線をもとに作成<br>芝・砂・空の画像：Poly Haven（CC0）</div><div class="choices"><button class="btn primary" id="m-ok">閉じる</button></div>`, () => { $('m-ok').onclick = closeModal; }, '素材のクレジット');
       if (a === 'tut') { if (W && !quick) World.save(W); startTutorial(); }
       if (a === 'rot') { rotDir = rotDir === 'cw' ? 'ccw' : 'cw'; try { localStorage.setItem('jl-rot', rotDir); } catch (e) {} applyRotation(); }
       if (a === 'snd') Sound.toggleMute();
