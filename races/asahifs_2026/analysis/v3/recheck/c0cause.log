@@ -1,0 +1,5 @@
+dtypes differ: [('month', 'int64', 'int32')]
+place categories same: True
+A features.csv train rows 41798 matched 14114 max|diff| 4.440892098500626e-16
+B build_v3 train rows 41798 matched 14114 max|diff| 0.22543184696756402
+rows A,B,joined 55912 55912 55912
