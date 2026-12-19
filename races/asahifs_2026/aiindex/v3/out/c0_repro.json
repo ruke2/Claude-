@@ -1,0 +1,7 @@
+{
+ "rows_new": 14114,
+ "rows_pred_test": 14114,
+ "matched": 14114,
+ "max_abs_diff": 0.22543184696756402,
+ "mean_abs_diff": 0.035532962628019304
+}
