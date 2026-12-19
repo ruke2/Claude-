@@ -42,7 +42,8 @@ RACES_AI_ONLY = [
      'ai_refs': ['origin/claude/race-asahifs_2026-aiindex'], 'ai_dir': 'races/asahifs_2026/aiindex/out',
      'ai_pattern': r'ai_index_asahifs2026_(\d{4})(_fixed)?\.csv', 'history_file': 'data/afs_results_2006_2025.csv',
      # 短評(馬名・短評の CSV)と全体の見立て(Markdown)。AI 指数と同じ日付のものを使う。ファイル名は朝日杯FS チャットと調整中
-     'comment_csv': r'comment_asahifs2026_(\d{4})\.csv', 'comment_md': r'view_asahifs2026_(\d{4})\.md',
+     'comment_csv': r'comments_asahifs2026_(\d{4})\.csv', 'comment_md': r'overview_asahifs2026_(\d{4})\.md',
+     'odds_csv': r'ai_odds_asahifs2026_(\d{4})\.csv',  # いずれもレースのフォルダの out/(最新の日付を使う)
      'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- \d{4}-\d\d-\d\d \d\d:\d[\dx] JST AI指数担当', 'AI 指数の状況')]},
 ]
 AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', 'origin/claude/hq', 'HEAD'],
@@ -859,23 +860,41 @@ def ai_only(o, cfg, tmp):
                         'AI指数': round(float(h['AI指数']), 1), 'AI順位': int(h['AI順位']),
                         'AI勝率%': round(float(h['AI勝率']) * 100, 2), 'AI3着内率%': round(float(h['AI3着内率']) * 100, 2),
                         '押し上げた要因': h['押し上げた要因'], '押し下げた要因': h['押し下げた要因']})
-    # 短評と全体の見立て(あれば)。AI 指数と同じ日付のものだけ使う
-    for k in ('comment_csv', 'comment_md'):
-        cf = [f2 for f2 in allf for m in [re.fullmatch(cfg.get(k, '^$'), f2)] if m and m.group(1) == day]
-        if not cf:
-            continue
-        path = f"{cfg['ai_dir']}/{cf[0]}"
-        if k == 'comment_csv':
-            cm = csv(aref, path)
-            pk = {x['馬名']: x for x in o.t['picks'] if x['race_key'] == race}
-            o.check(race, f'短評 {cf[0]} の馬名が AI 指数の出走馬と一致', sorted(pk), sorted(cm['馬名']))
-            for _, h in cm.iterrows():
-                if h['馬名'] in pk and pd.notna(h['短評']):
-                    pk[h['馬名']]['短評'] = str(h['短評'])
-        else:
-            o.add('notes', {'race_key': race, '種類': 'AI 指数の見立て', '出典': path, '本文': text(aref, path).strip()})
-        o.add('sources', {'race_key': race, '種類': '短評' if k == 'comment_csv' else '全体の見立て', '参照': aref, 'コミット': ainfo['コミット'],
-                          'ファイル': path, '注記': 'AI 指数の数値をもとにした文章(参考値)'})
+    # レースのフォルダの out/: 前日・当日オッズと AI の表、各馬の短評、全体の見立て(どれも最新の日付を使う)
+    rout = ls(ref, f'{d}/out')
+    def latest(k):
+        c = sorted((m.group(1), f2) for f2 in rout for m in [re.fullmatch(cfg.get(k, '^$'), f2)] if m)
+        return c[-1][1] if c else None
+    pk = {x['馬名']: x for x in o.t['picks'] if x['race_key'] == race}
+    fo = latest('odds_csv')
+    if fo:
+        od = csv(ref, f'{d}/out/{fo}')
+        o.check(race, f'{fo} の馬名が AI 指数の出走馬と一致', sorted(pk), sorted(od['馬名']))
+        o.check(race, f'{fo} の AI 指数が AI 指数のファイルと一致(小数1桁)', True,
+                all(round(float(h['AI指数']), 1) == pk[h['馬名']]['AI指数'] for _, h in od.iterrows() if h['馬名'] in pk))
+        o2 = od.dropna(subset=['単勝']); _, mp3 = market(o2['単勝'].values); mk = dict(zip(o2['馬名'], mp3))
+        when_o = str(od['オッズ時刻'].iloc[0])
+        for _, h in od.iterrows():
+            x = pk.get(h['馬名'])
+            if x is not None:
+                x.update({'人気': int(h['人気']) if pd.notna(h['人気']) else None, '単勝オッズ': num(h['単勝']),
+                          '人気だけ3着内%': round(mk[h['馬名']] * 100, 3) if h['馬名'] in mk else None,
+                          '時点': f'AI 指数 {f}・単勝 {when_o}'})
+        rc['予想の時点'] = f'AI 指数 {f}・単勝 {when_o}'
+        src_row(o, race, 'オッズと AI の表', ref, f'{d}/out/{fo}', info, f'単勝 {when_o}')
+    fc = latest('comment_csv')
+    if fc:
+        cm = csv(ref, f'{d}/out/{fc}')
+        o.check(race, f'短評 {fc} の馬名が AI 指数の出走馬と一致', sorted(pk), sorted(cm['馬名']))
+        for _, h in cm.iterrows():
+            if h['馬名'] in pk and pd.notna(h['短評']):
+                pk[h['馬名']]['短評'] = str(h['短評'])
+        src_row(o, race, '各馬の短評', ref, f'{d}/out/{fc}', info, 'AI 指数と戦績をもとにした文章(参考)')
+    fm = latest('comment_md')
+    if fm:
+        body = [ln for ln in text(ref, f'{d}/out/{fm}').splitlines() if not ln.startswith('#') and not ln.startswith('|')]
+        o.add('notes', {'race_key': race, '種類': 'AI 指数の見立て', '出典': f'{d}/out/{fm}', '本文': '\n'.join(body).strip()})
+        src_row(o, race, '全体の見立て', ref, f'{d}/out/{fm}', info, '見出しと表を除いて表示')
     meta_files = [x for x in allf if x.endswith('_regression_v2_ped_meta.json') and 'nojk' not in x]
     meta = json.loads(text(aref, f"{cfg['ai_dir']}/{meta_files[0]}")) if meta_files else {}
     rc.update({'AI指数': f"{cfg['ai_dir']}/{f}", 'AI指数の版': meta.get('version'), 'AI1位': a.sort_values('AI順位').iloc[0]['馬名'],
