@@ -52,6 +52,10 @@ def per_race(d, s, a):
     return pd.DataFrame(rows)
 
 
+def top8(d, col):
+    return float(np.mean([(g['fin'].fillna(99).values[np.argsort(-g[col].values, kind='stable')[:8]] <= 3).sum() for _, g in d.groupby('race_key', sort=False)]))
+
+
 choice = {}
 for c, feats in FSET3.items():
     m1, it = train(tr1, 'regression', valid=va, feats=feats)
@@ -68,7 +72,16 @@ json.dump(choice, open(OUT + 'model_choice_v3.json', 'w'), ensure_ascii=False, i
 print('chosen', chosen, flush=True)
 
 subsets = lambda d, ho: {'芝(主)': (d['turf'] == 1).values & ho, '全体(芝+ダ)': ho, '芝 OP・重賞': (d['turf'] == 1).values & (d['clv'] >= 3).values & ho}
-ranks, probs, pr = [], [], {}
+ranks, probs, pr, A = [], [], {}, {}
+v25 = f[f['season'] == 2025]
+for c, feats in FSET3.items():  # 2026年の確認用の a・σ(README 7章 必須2: 2015〜2024年で学習→2025年で推定)
+    m, _ = train(f[f['season'] <= 2024], 'regression', rounds=choice[c]['best_iter'], feats=feats)
+    s25 = m.predict(v25[feats], raw_score=True)
+    A[('2023-2025', c)] = choice[c]['a']
+    A[('2026', c)] = fit_temperature(s25, v25['race_key'].values, v25['fin'].values)
+    choice[c]['a_2026'] = float(A[('2026', c)])
+    choice[c]['sigma_2026'] = float(pd.Series(s25).groupby(v25['race_key'].values).transform(lambda z: z - z.mean()).std())
+json.dump(choice, open(OUT + 'model_choice_v3.json', 'w'), ensure_ascii=False, indent=1)
 for period, trn, tst in [('2023-2025', tr2, te), ('2026', tr3, y26)]:
     ho = has_odds[tst.index]
     for c, feats in FSET3.items():
@@ -77,12 +90,12 @@ for period, trn, tst in [('2023-2025', tr2, te), ('2026', tr3, y26)]:
         pr[(period, c)] = s
         for lab, mk in subsets(tst, ho).items():
             x = tst[mk].assign(s=s[mk])
-            rm = rank_metrics(x, 's'); rm.update({'期間': period, '対象': lab, 'model': c, 'レース数': x['race_key'].nunique()}); ranks.append(rm)
-            r = per_race(x, s[mk], choice[c]['a'])
+            rm = rank_metrics(x, 's'); rm['上位8頭の3着内数'] = top8(x, 's'); rm.update({'期間': period, '対象': lab, 'model': c, 'レース数': x['race_key'].nunique()}); ranks.append(rm)
+            r = per_race(x, s[mk], A[(period, c)])
             probs.append({'期間': period, '対象': lab, 'model': c, 'レース数': len(r), 'Spearman': r['sp'].mean(), 'PL': r['pl'].sum(),
                           'PL/レース': r['pl'].mean(), '3着内LL': r['ll3'].sum(), '3着内LL/頭': r['ll3'].sum() / r['n'].sum()})
             if c == 'C0':
-                pm = rank_metrics(x.assign(pop=-x['odds']), 'pop'); pm.update({'期間': period, '対象': lab, 'model': '人気順', 'レース数': x['race_key'].nunique()}); ranks.append(pm)
+                pm = rank_metrics(x.assign(pop=-x['odds']), 'pop'); pm['上位8頭の3着内数'] = top8(x.assign(pop=-x['odds']), 'pop'); pm.update({'期間': period, '対象': lab, 'model': '人気順', 'レース数': x['race_key'].nunique()}); ranks.append(pm)
         print(period, c, 'done', round(time.time() - t0), 's', flush=True)
 pd.DataFrame(ranks).to_csv(OUT + 'eval_v3_rank.csv', index=False, encoding='utf-8-sig')
 pd.DataFrame(probs).to_csv(OUT + 'eval_v3_prob.csv', index=False, encoding='utf-8-sig')
@@ -93,14 +106,16 @@ boots = []
 for period, tst in [('2023-2025', te), ('2026', y26)]:
     mk = subsets(tst, has_odds[tst.index])['芝(主)']
     x = tst[mk]
-    rc = per_race(x, pr[(period, chosen)][mk], choice[chosen]['a']).set_index('rk')
-    r0 = per_race(x, pr[(period, 'C0')][mk], choice['C0']['a']).set_index('rk').loc[rc.index]
+    rc = per_race(x, pr[(period, chosen)][mk], A[(period, chosen)]).set_index('rk')
+    r0 = per_race(x, pr[(period, 'C0')][mk], A[(period, 'C0')]).set_index('rk').loc[rc.index]
+    yr = x.drop_duplicates('race_key').set_index('race_key')['season'].loc[rc.index].values
+    per_year = {int(y): float(np.nanmean((rc['sp'] - r0['sp']).values[yr == y])) for y in sorted(set(yr))}
     dsp, dpl, dll = (rc['sp'] - r0['sp']).values, (rc['pl'] - r0['pl']).values, (rc['ll3'] - r0['ll3']).values
     bs = {'sp': [], 'pl': [], 'll': []}
     for _ in range(B):
         i = rng.integers(0, len(rc), len(rc))
         bs['sp'].append(np.nanmean(dsp[i])); bs['pl'].append(dpl[i].sum()); bs['ll'].append(dll[i].sum())
-    boots.append({'期間': period, '対象': '芝(主)', 'chosen': chosen, 'レース数': len(rc),
+    boots.append({'期間': period, '対象': '芝(主)', 'chosen': chosen, 'レース数': len(rc), '年ごとのSpearman差': json.dumps(per_year), '差>0の年数': sum(v > 0 for v in per_year.values()),
                   'Spearman差': np.nanmean(dsp), 'Spearman差_95下': np.percentile(bs['sp'], 2.5), 'Spearman差_95上': np.percentile(bs['sp'], 97.5),
                   'Spearman改善割合': np.mean(np.array(bs['sp']) > 0),
                   'PL差': dpl.sum(), 'PL差_95下': np.percentile(bs['pl'], 2.5), 'PL差_95上': np.percentile(bs['pl'], 97.5), 'PL改善割合': np.mean(np.array(bs['pl']) < 0),
@@ -122,4 +137,16 @@ for sd in [0, 1, 2]:
 TE.PARAMS['seed'] = 0
 pd.DataFrame(seeds).to_csv(OUT + 'eval_v3_seeds.csv', index=False, encoding='utf-8-sig')
 print(pd.DataFrame(seeds), flush=True)
+# C0 の再現確認: v2ped を ≤2022・255回で学習した s と models/ai_index の out/pred_test.csv(regression+v2+ped)の比較
+PT = os.environ.get('PRED_TEST')
+if PT and os.path.exists(PT) and not SMOKE:
+    pt = pd.read_csv(PT, dtype={'race_key': str}, usecols=['race_key', '馬番', 's', 'model'])
+    pt = pt[pt['model'] == 'regression+v2+ped']
+    m, _ = train(tr2, 'regression', rounds=255, feats=FSET3['C0'])
+    x = te[has_odds[te.index]][['race_key', '馬番']].assign(s_new=m.predict(te[has_odds[te.index]][FSET3['C0']], raw_score=True))
+    j = x.merge(pt, on=['race_key', '馬番'], how='inner')
+    rep = {'rows_new': len(x), 'rows_pred_test': len(pt), 'matched': len(j), 'max_abs_diff': float((j['s_new'] - j['s']).abs().max()),
+           'mean_abs_diff': float((j['s_new'] - j['s']).abs().mean())}
+    json.dump(rep, open(OUT + 'c0_repro.json', 'w'), ensure_ascii=False, indent=1)
+    print('C0 再現', rep, flush=True)
 print('done', round(time.time() - t0), 's')
