@@ -43,7 +43,7 @@ RACES_AI_ONLY = [
      'ai_pattern': r'ai_index_asahifs2026_(\d{4})(_fixed)?\.csv', 'history_file': 'data/afs_results_2006_2025.csv',
      # 短評(馬名・短評の CSV)と全体の見立て(Markdown)。AI 指数と同じ日付のものを使う。ファイル名は朝日杯FS チャットと調整中
      'comment_csv': r'comments_asahifs2026_(\d{4})\.csv', 'comment_md': r'overview_asahifs2026_(\d{4})\.md',
-     'odds_csv': r'ai_odds_asahifs2026_(\d{4})\.csv',  # いずれもレースのフォルダの out/(最新の日付を使う)
+     'odds_csv': r'ai_odds_asahifs2026_(\d{4}(?:_\d{4})?)\.csv',  # いずれもレースのフォルダの out/(最新の日付を使う)
      'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- \d{4}-\d\d-\d\d \d\d:\d[\dx] JST AI指数担当', 'AI 指数の状況')]},
 ]
 AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', 'origin/claude/hq', 'HEAD'],
@@ -870,8 +870,9 @@ def ai_only(o, cfg, tmp):
     if fo:
         od = csv(ref, f'{d}/out/{fo}')
         o.check(race, f'{fo} の馬名が AI 指数の出走馬と一致', sorted(pk), sorted(od['馬名']))
-        o.check(race, f'{fo} の AI 指数が AI 指数のファイルと一致(小数1桁)', True,
-                all(round(float(h['AI指数']), 1) == pk[h['馬名']]['AI指数'] for _, h in od.iterrows() if h['馬名'] in pk))
+        if re.fullmatch(cfg['odds_csv'], fo).group(1)[:4] == day:  # 同じ日付の版どうしだけ値を照合する(当日のオッズ表の AI 列は前の版の値のことがある)
+            o.check(race, f'{fo} の AI 指数が AI 指数のファイルと一致(小数1桁)', True,
+                    all(round(float(h['AI指数']), 1) == pk[h['馬名']]['AI指数'] for _, h in od.iterrows() if h['馬名'] in pk))
         o2 = od.dropna(subset=['単勝']); _, mp3 = market(o2['単勝'].values); mk = dict(zip(o2['馬名'], mp3))
         when_o = str(od['オッズ時刻'].iloc[0])
         for _, h in od.iterrows():
@@ -899,7 +900,7 @@ def ai_only(o, cfg, tmp):
     meta = json.loads(text(aref, f"{cfg['ai_dir']}/{meta_files[0]}")) if meta_files else {}
     rc.update({'AI指数': f"{cfg['ai_dir']}/{f}", 'AI指数の版': meta.get('version'), 'AI1位': a.sort_values('AI順位').iloc[0]['馬名'],
                'AI指数の学習データ': f"{meta.get('train_rows')}頭(〜{str(meta.get('train_max_date', ''))[:10]})" if meta else None,
-               'AI指数の仮定': ' / '.join(assum) or None, '予想の時点': when, '頭数_登録': int(len(a))})
+               'AI指数の仮定': ' / '.join(assum) or None, '予想の時点': rc.get('予想の時点') or when, '頭数_登録': int(len(a))})
     o.add('sources', {'race_key': race, '種類': 'AI 指数(参考値)', '参照': aref, 'コミット': ainfo['コミット'],
                       'ファイル': f"{cfg['ai_dir']}/{f}", '注記': ('仮定: ' + ' / '.join(assum)) if assum else ''})
     # AI 指数の評価(同じ版のモデル。AIモデル部の評価をそのまま使う)
