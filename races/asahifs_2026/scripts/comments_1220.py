@@ -5,13 +5,13 @@ import sys, pandas as pd
 from scipy.stats import spearmanr
 ai_p, od_p, label = sys.argv[1:4]
 c = pd.read_csv('out/comments_asahifs2026_1219.csv', encoding='utf-8-sig')
-ai = pd.read_csv(ai_p, encoding='utf-8-sig'); ai['馬番'] = ai['馬番'].astype(int)
+ai = pd.read_csv(sys.argv[4] if len(sys.argv) > 4 else ai_p, encoding='utf-8-sig'); ai['馬番'] = ai['馬番'].astype(int)
 od = pd.read_csv(od_p, encoding='utf-8-sig')[['馬番', '単勝', '人気', 'オッズ時刻']]
 assert abs(ai['AI勝率'].sum() - 1) < 1e-6 and abs(ai['AI3着内率'].sum() - 3) < 1e-6
 m = ai[['馬番', '馬名', 'AI順位', 'AI指数', 'AI勝率']].merge(od, on='馬番').merge(c[['馬番', '馬名', '短評']], on=['馬番', '馬名'])
 assert len(m) == 18
 REP = {  # 人気の書き換え(12/19 → 当日)と、道悪の経験(horse_facts の事実)
-    4: [('2番人気に推されている。', '{p}番人気に推されている。重馬場の新馬を勝っている。')],
+    4: [('2番人気に推されている。', '{p}番人気に推されている。')],
     5: [('人気は10番人気で', '人気は{p}番人気で')],
     8: [('人気は9番人気で', '人気は{p}番人気で'), ('2連勝。', '2連勝。萩S は稍重での勝利。')],
     7: [('15番人気で', '{p}番人気で')],
@@ -19,12 +19,15 @@ REP = {  # 人気の書き換え(12/19 → 当日)と、道悪の経験(horse_fa
     11: [('人気(1番人気)', '人気({p}番人気)')],
     2: [('勝ち方はどれも僅差。', '勝ち方はどれも僅差。新馬は稍重で勝っている。')],
     17: [('2戦2勝。', '2戦2勝(新馬は稍重)。')],
+    6: [('距離延長も課題とみる。', '距離延長も課題とみる。当日、斎藤新から川田将雅に騎手が替わり(JRA 出馬表)、AI の騎手・厩舎の評価は加点に転じたが、順位は15位にとどまる。')],
+    9: [('減点が重なり10位。', '減点が重なり{r}位。')],
+    12: [('評価の幅が大きい馬とみる。', '評価の幅が大きい馬とみる。当日の馬体重は10kg減。')],
 }
 pop = dict(zip(m['馬番'], m['人気']))
 def fix(r):
     t = r['短評']
     for a, b in REP.get(r['馬番'], []):
-        assert t.count(a) == 1, (r['馬番'], a); t = t.replace(a, b.format(p=pop[r['馬番']]))
+        assert t.count(a) == 1, (r['馬番'], a); t = t.replace(a, b.format(p=pop[r['馬番']], r=int(r['AI順位'])))
     return t
 m['短評'] = m.apply(fix, axis=1)
 m = m.sort_values('AI順位')
