@@ -966,6 +966,20 @@ def ai_only(o, cfg, tmp):
                    'AI上位8頭の3着内': sum(1 for x in pk if x['AI順位'] <= 8 and x['馬名'] in t3),
                    'AI1位の着順': next(x['着順'] for x in pk if x['AI順位'] == 1)})
         src_row(o, race, '2026年の結果', ref, f'{d}/data/result_2026.csv', info)
+        # 事後評価(build.py で計算): AI 指数(オッズ不使用)と人気だけ(確定単勝)の PL・3着内LL
+        if len(fin) >= 3:
+            top = [x['馬名'] for x in fin[:3]]
+            names = [x['馬名'] for x in pk if x.get('確定単勝')]
+            mw, mp3 = market([next(x['確定単勝'] for x in pk if x['馬名'] == n) for n in names])
+            aw = {x['馬名']: x['AI勝率%'] / 100 for x in pk}; ap = {x['馬名']: x['AI3着内率%'] / 100 for x in pk}
+            o.check(race, '事後評価: AI勝率の合計 = 1(表示値の丸めを除く)', True, abs(sum(aw.values()) - 1) < 1e-3)
+            for label, odds, w, p3 in [('人気だけ(確定単勝)', '確定', dict(zip(names, mw)), dict(zip(names, mp3))),
+                                       (f"AI指数({rc.get('AI指数の版') or ''})", '(オッズ不使用)', aw, ap)]:
+                rk = sorted(p3, key=lambda k: -p3[k])
+                o.add('live_eval', {'race_key': race, 'オッズ': odds, '予想': label, 'PL': round(pl_nll(w, top), 4),
+                                    '3着内LL': round(ll3(p3, top), 4), '1着の推定勝率%': round(w[top[0]] * 100, 2),
+                                    '1〜3着の3着内順位': '・'.join(str(rk.index(h) + 1) for h in top),
+                                    '出典': 'build.py で計算(result_2026.csv の確定単勝、AI 指数のファイル)'})
     else:
         rc.update({'AI上位8頭の3着内': None, 'AI1位の着順': None})
 
