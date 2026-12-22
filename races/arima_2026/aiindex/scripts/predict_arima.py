@@ -95,6 +95,9 @@ for c in ['馬番_由来', '騎手', '騎手_由来', '馬体重_由来']:
     tgt[c] = tgt['horse_id'].map(lambda x: by[x].get(c, ''))
 out = tgt[['馬番', '馬名', 'horse_id', 'AI指数', 'AI順位', 'AI勝率', 'AI3着内率', 's', '押し上げた要因(指数pt)', '押し下げた要因(指数pt)',
            '騎手', '騎手_由来', '馬番_由来', '馬体重_由来']].sort_values('AI順位')
+out['馬場_仮定'] = E['馬場']
+out['注記'] = (f'古馬版AI指数 {cand}(学習は2026-12-20まで)。参考値: 検証期間の主対象で人気順の並びに届かない。正式採用はユーザー承認待ち。'
+             + ('' if E['馬番確定'] else f'登録段階({len(out)}頭、勝率は登録全頭で合計1)。'))
 assert abs(out['AI勝率'].sum() - 1) < 1e-9 and abs(out['AI3着内率'].sum() - min(3, len(out))) < 1e-6
 out.to_csv(R + f'out/ai_index_arima2026_{tag}.csv', index=False, encoding='utf-8-sig')
 pd.DataFrame(ct, columns=feats, index=tgt['馬名'].values).to_csv(R + f'out/shap_arima2026_{tag}.csv', encoding='utf-8-sig')
