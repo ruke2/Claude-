@@ -4,3 +4,4 @@ data/fetch_run*.log
 data/features.csv
 data/features_old.pkl
 data/runs_old.csv
+data/pedigree_add.csv

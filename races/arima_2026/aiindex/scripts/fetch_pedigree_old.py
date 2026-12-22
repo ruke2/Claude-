@@ -16,8 +16,16 @@ q = []
 for lv, m in [(1, main), (2, r['芝ダ'] == '芝'), (3, r['芝ダ'].notna())]:
     for y in range(2026, 2014, -1):
         q += [(lv, h, u) for h, u in r[m & (r['年'] == y)][['horse_id', '馬href']].drop_duplicates('horse_id').values]
-out = j.R + 'data/pedigree.csv'
-done = set(pd.read_csv(out, dtype={'horse_id': str})['horse_id'])
+# 取得中は data/pedigree_add.csv(gitignore)に書き、完了後に --merge で pedigree.csv に足す(取得中の未コミット変更を避けるため)
+out = j.R + 'data/pedigree_add.csv'
+base = j.R + 'data/pedigree.csv'
+if '--merge' in sys.argv:
+    a = pd.read_csv(out, dtype=str); b = pd.read_csv(base, dtype=str)
+    m = pd.concat([b, a[~a['horse_id'].isin(b['horse_id'])]]); m.to_csv(base, index=False)
+    print('merged', len(b), '->', len(m)); sys.exit()
+if not os.path.exists(out):
+    open(out, 'w', encoding='utf-8').write('horse_id,父,母父,優先,出典URL\n')
+done = set(pd.read_csv(base, dtype={'horse_id': str})['horse_id']) | set(pd.read_csv(out, dtype={'horse_id': str})['horse_id'])
 seen, qq = set(done), []
 for lv, h, u in q:
     if h not in seen and lv <= maxlv:
