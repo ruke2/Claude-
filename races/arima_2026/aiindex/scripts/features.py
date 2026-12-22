@@ -8,7 +8,8 @@ import numpy as np
 import pandas as pd
 
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..') + '/'
-CLASS_LV = {'新馬': 0, '未勝利': 1, '1勝': 2, 'OP': 3, 'L': 3.5, '重賞': 4, 'G3': 4, 'G2': 5, 'G1': 6}
+# 古馬版: 2勝・3勝を 1勝と OP の間に入れる(OP 以上=3、重賞以上=4 のしきい値は2歳版と同じ)
+CLASS_LV = {'新馬': 0, '未勝利': 1, '1勝': 2, '2勝': 2.33, '3勝': 2.67, 'OP': 3, 'L': 3.5, '重賞': 4, 'G3': 4, 'G2': 5, 'G1': 6}
 BABA = {'良': 0, '稍重': 1, '重': 2, '不良': 3}
 RESULT_COLS = ['着順', 'タイム', '着差', '通過', '上がり3F', '単勝払戻', '複勝払戻', '人気', '単勝オッズ', '複勝オッズ']
 K_SHRINK = 50
@@ -25,7 +26,15 @@ def tsec(x):
 
 
 def load_runs():
-    d = pd.read_csv(R + 'data/runs_2yo.csv', dtype={'race_key': str, 'horse_id': str, '騎手ID': str, '調教師ID': str})
+    # 古馬版: 2歳戦(runs_2yo.csv)と 3歳・3歳以上の平地戦(runs_old.csv)を合わせる
+    dt = {'race_key': str, 'horse_id': str, '騎手ID': str, '調教師ID': str}
+    a = pd.read_csv(R + 'data/runs_2yo.csv', dtype=dt, low_memory=False)
+    ps = [a]
+    if os.path.exists(R + 'data/runs_old.csv'):
+        b = pd.read_csv(R + 'data/runs_old.csv', dtype=dt, low_memory=False)
+        b = b[~b['race_key'].isin(set(a['race_key']))]
+        ps.append(b)
+    d = pd.concat(ps, ignore_index=True)
     return fill_ids(d)
 
 
