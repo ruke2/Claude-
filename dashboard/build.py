@@ -44,7 +44,8 @@ RACES_AI_ONLY = [
      # 短評(馬名・短評の CSV)と全体の見立て(Markdown)。AI 指数と同じ日付のものを使う。ファイル名は朝日杯FS チャットと調整中
      'comment_csv': r'comments_asahifs2026_(\d{4})\.csv', 'comment_md': r'overview_asahifs2026_(\d{4})\.md',
      'odds_csv': r'ai_odds_asahifs2026_(\d{4}(?:_\d{4})?)\.csv',  # いずれもレースのフォルダの out/(最新の日付を使う)
-     'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- \d{4}-\d\d-\d\d \d\d:\d[\dx] JST AI指数担当', 'AI 指数の状況')]},
+     'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- \d{4}-\d\d-\d\d \d\d:\d[\dx] JST AI指数担当', 'AI 指数の状況'),
+                (r'^- 2歳版 AI 指数の features\.py に不具合', 'AI 指数の訂正')]},
 ]
 RACES_AI_ONLY.append(
     {'key': 'arima_2026', 'dir': 'races/arima_2026', 'refs': ['origin/claude/race-arima_2026', 'origin/claude/hq'],
