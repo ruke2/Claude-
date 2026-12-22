@@ -106,3 +106,4 @@
 - L(レースレベル)の集計は、メモリの制約(15GB)のため、各行の直近5走までの過去走に限る(features_v3.py の MAXLAG=5)。lv_best_beaten_fig・lv_best_win_opfig は 全走の最大 ではなく 直近5走の最大 になる。2歳版(キャリアが短い)ではほぼ同じだった。
 - 2歳戦は 2026-12-13 までの分(runs_2yo.csv)。12/14〜12/20 の2歳戦は取らない(古馬の特徴量には影響しない。騎手・調教師の成績にわずかに影響する)。
 - 特徴量の計算コード: scripts/features.py(C1・v2・血統、2歳版から load_runs と CLASS_LV だけ変更)、scripts/features_v3.py(L・P・W、朝日杯 v3 の写しに MAXLAG を追加)、scripts/features_old.py(A と全体の組み立て)。
+- 調整での早期打ち切りに使う検証年の行は、各候補の学習行の定義に従う(C1〜C4 は v 年の芝の学習行すべて、C5 は v 年の 2勝クラス以上の行)。主対象の Spearman は全候補とも同じ主対象の行で測る(scripts/train_eval_old.py)。
