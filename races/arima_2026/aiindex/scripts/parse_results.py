@@ -32,7 +32,7 @@ def parse_rows(s):
         tid = re.search(r"pw05cmk00(\d+)/", tn.get('onclick', '')) if tn else None
         cor = [li.get_text(strip=True) for li in tr.select('td.corner li')]
         hw = t(tr.select_one('td.h_weight'))
-        m = re.match(r'(\d+)\s*\(([+-]?\d+|初出走|前計不)\)', hw)
+        m = re.match(r'(\d+)\s*(?:\(([+-]?\d+|初出走|前計不)\))?', hw)  # 古馬版 12/23: 増減の欄が無い(海外帰り・外国馬)行も体重を取る
         wk = tr.select_one('td.waku img')
         rows.append({'着順': t(pl), '枠': int(re.search(r'枠(\d)', wk['alt']).group(1)) if wk else None,
                      '馬番': int(t(tr.select_one('td.num'))), '馬名': t(a) if a else t(tr.select_one('td.horse')), 'horse_id': hid, '馬href': a['href'] if a and a.get('href') else '',

@@ -11,3 +11,5 @@ out/**/*.pkl
 out/run1/pred_old_eval.csv
 out/models_old/
 out/pred_old_eval.csv
+!out/run2/pred_old_eval.csv.gz
+out/run2/pred_old_eval.csv
