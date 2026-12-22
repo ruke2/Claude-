@@ -12,7 +12,7 @@ from features import FEATS, FEATS_PED, FEATS_V2, R
 FSET = {'base': FEATS, 'ped': FEATS + FEATS_PED, 'v2': FEATS + FEATS_V2, 'v2ped': FEATS + FEATS_V2 + FEATS_PED}
 from common import softmax_by_race, harville_top3, pl_top3_nll, fit_temperature, fit_combo, logloss
 
-OUT = R + 'out/'
+OUT = R + os.environ.get('AIX_OUT', 'out/')
 os.makedirs(OUT, exist_ok=True)
 PARAMS = dict(learning_rate=0.05, num_leaves=31, min_data_in_leaf=100, feature_fraction=0.8, bagging_fraction=0.8,
               bagging_freq=1, lambda_l2=1.0, seed=0, verbose=-1, num_threads=4, deterministic=True, force_row_wise=True)
@@ -21,7 +21,7 @@ B = 2000
 
 
 def load():
-    f = pd.read_csv(R + 'data/features.csv', dtype={'race_key': str, 'horse_id': str}, low_memory=False)
+    f = pd.read_csv(R + os.environ.get('AIX_FEATURES', 'data/features.csv'), dtype={'race_key': str, 'horse_id': str}, low_memory=False)
     f = f[f['class'] != '新馬'].copy()
     f['place'] = f['place'].astype('category')
     f['rel'] = np.where(f['fin'] == 1, 3, np.where(f['fin'] == 2, 2, np.where(f['fin'] == 3, 1, 0)))

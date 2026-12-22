@@ -12,6 +12,18 @@ CLASS_LV = {'新馬': 0, '未勝利': 1, '1勝': 2, 'OP': 3, 'L': 3.5, '重賞':
 BABA = {'良': 0, '稍重': 1, '重': 2, '不良': 3}
 RESULT_COLS = ['着順', 'タイム', '着差', '通過', '上がり3F', '単勝払戻', '複勝払戻', '人気', '単勝オッズ', '複勝オッズ']
 K_SHRINK = 50
+# best_* の修正(統括室 12/22 の不具合共有): pandas の cummax/cummin は欠損の位置で欠損を返すため、直前の走が欠損だと
+# それ以前の値があっても欠損になる。AIX_FIX_BEST=1 のときだけ expanding().max()/min() で正しく計算する(既定は従来どおり。修正の採用はユーザー承認待ち)。
+FIX_BEST = os.environ.get('AIX_FIX_BEST') == '1'
+FEATURES_PATH = os.environ.get('AIX_FEATURES', 'data/features.csv')
+
+
+def prev_max(s):
+    return s.shift(1).expanding().max() if FIX_BEST else s.shift(1).cummax()
+
+
+def prev_min(s):
+    return s.shift(1).expanding().min() if FIX_BEST else s.shift(1).cummin()
 
 
 def tsec(x):
@@ -185,10 +197,10 @@ def build(runs, ped=None):
     for c, nm in [('finpct', 'm3_finpct'), ('tdiff', 'm3_tdiff'), ('agari_pct', 'm3_agpct'), ('fig', 'm3_fig')]:
         f[nm] = g[c].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean())
     for c, nm in [('tdiff', 'best_tdiff'), ('agari_pct', 'best_agpct'), ('fin', 'best_fin')]:
-        f[nm] = g[c].transform(lambda s: s.shift(1).cummin())
-    f['best_fig'] = g['fig'].transform(lambda s: s.shift(1).cummax())
+        f[nm] = g[c].transform(prev_min)
+    f['best_fig'] = g['fig'].transform(prev_max)
     d['clv_top3'] = d['clv'].where(d['top3'] == 1)
-    f['best_clv_top3'] = g['clv_top3'].transform(lambda s: s.shift(1).cummax())
+    f['best_clv_top3'] = g['clv_top3'].transform(prev_max)
     # 適性(今回の条件に依存するので馬ごとにループ)
     cols = {k: np.full(len(d), np.nan) for k in ['n_sameturf', 'r_sameturf', 'n_distband', 'r_distband', 'n_sameplace', 'r_samedir']}
     turf, dist, place, dire, top3 = d['芝ダ'].values, d['距離'].values, d['場'].values, d['回り'].astype(str).values, d['top3'].values
@@ -218,13 +230,13 @@ def build(runs, ped=None):
     f['l_gain'] = sh('gain'); f['l_winmargin'] = sh('winmargin')
     for c, nm in [('figadj', 'm3_figadj'), ('pace', 'm3_pace'), ('gain', 'm3_gain')]:
         f[nm] = g[c].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean())
-    f['best_figadj'] = g['figadj'].transform(lambda s: s.shift(1).cummax())
-    f['best_agari'] = g['agari'].transform(lambda s: s.shift(1).cummin())
-    f['best_winmargin'] = g['winmargin'].transform(lambda s: s.shift(1).cummax())
+    f['best_figadj'] = g['figadj'].transform(prev_max)
+    f['best_agari'] = g['agari'].transform(prev_min)
+    f['best_winmargin'] = g['winmargin'].transform(prev_max)
     d['clv_win'] = d['clv'].where(d['win'] == 1)
-    f['best_clv_win'] = g['clv_win'].transform(lambda s: s.shift(1).cummax())
+    f['best_clv_win'] = g['clv_win'].transform(prev_max)
     d['fp_op'] = d['finpct'].where(d['clv'] >= 3)
-    f['op_best_finpct'] = g['fp_op'].transform(lambda s: s.shift(1).cummin())
+    f['op_best_finpct'] = g['fp_op'].transform(prev_min)
     d['graded'] = (d['clv'] >= 4).astype(int)
     f['n_graded'] = g['graded'].cumsum() - d['graded']
     f['placechange'] = (sh('場') != d['場']).astype(float).where(f['nrun'] > 0)
@@ -239,7 +251,7 @@ def build(runs, ped=None):
     f['l_field_fig'] = sh('field_fig'); f['l_field_win'] = sh('field_win')
     f['m3_field_fig'] = g['field_fig'].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean())
     d['ff_top3'] = d['field_fig'].where(d['top3'] == 1)
-    f['best_top3_field_fig'] = g['ff_top3'].transform(lambda s: s.shift(1).cummax())
+    f['best_top3_field_fig'] = g['ff_top3'].transform(prev_max)
     # レース内の相対値
     for c in ['best_fig', 'l_fig', 'l_tdiff', 'top3rate', 'jk_rate', 'best_figadj', 'l_figadj', 'l_field_fig']:
         gr = f.groupby('race_key')[c]
@@ -269,6 +281,6 @@ if __name__ == '__main__':
     import time
     t0 = time.time()
     f = build(load_runs(), load_ped())
-    f.to_csv(R + 'data/features.csv', index=False, encoding='utf-8-sig')
+    f.to_csv(R + FEATURES_PATH, index=False, encoding='utf-8-sig')
     print(f.shape, round(time.time() - t0, 1), 's')
     print(f.groupby('season').race_key.nunique().to_dict())

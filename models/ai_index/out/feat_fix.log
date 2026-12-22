@@ -1,0 +1,6 @@
+/home/user/Claude-/models/ai_index/scripts/features.py:40: DtypeWarning: Columns (0: 内外) have mixed types. Specify dtype option on import or set low_memory=False.
+  d = pd.read_csv(R + 'data/runs_2yo.csv', dtype={'race_key': str, 'horse_id': str, '騎手ID': str, '調教師ID': str})
+/home/user/Claude-/models/ai_index/scripts/features.py:265: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  f[c] = d[c].values
+(98674, 112) 163.5 s
+{2015: 616, 2016: 621, 2017: 636, 2018: 634, 2019: 650, 2020: 636, 2021: 648, 2022: 650, 2023: 645, 2024: 641, 2025: 633, 2026: 617}
