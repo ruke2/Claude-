@@ -41,9 +41,9 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 1. 最新を取る: `git fetch origin claude/hq claude/race-<名> claude/model-ai-index`
 2. 新しいレースを足す場合: build.py の RACES に1行足す(`races/<名>/` が CC と同じ形なら adapter は `races`。違う形なら adapter 関数を足す)。読み元の参照は候補のうちフォルダを最後に更新したものが自動で選ばれる。README の判断の行を引用する正規表現も、必要なら adapter に足す。
 3. 集約: `python3 dashboard/build.py`。検算に不一致があると書き出さずに止まる(原因を直してから進む)。`--check` で書き出さずに検算だけできる。
-4. データのアップロード: Claude が Artifact ツールで data/*.json を1ファイルずつアップロードする(url=公開先、asset: true)。返ってきた /_blob/<id> で artifact.json の assets を書き換える。
+4. データのアップロード: Claude が data/*.json をアップロードする(Artifact ツールの asset: true、または claude-artifacts の upload_asset。slug は artifact.json)。返ってきた /_blob/<id> で artifact.json の assets を書き換える。
 5. 文書を作る: `python3 dashboard/make_docs.py`(page/index.html を変えたときもこれで反映される)。
-6. 書き込み: Claude が ArtifactData の batch で、datasets/<名>(10件)と files/index.html を publish/ の JSON から set する(各文書の if_version は直前に読んだ版)。同じ URL のまま更新される。
+6. 書き込み: Claude が ArtifactData の batch(または claude-artifacts の db_write_files)で、datasets/<名>(10件)と files/index.html を publish/ の JSON から set する(各文書の if_version は直前に読んだ版)。同じ URL のまま更新される。
 7. 古いアップロード(前の /_blob/<id>)を Artifact の delete(path に id)で消す。
 8. dashboard/ をコミットして claude/dashboard に push し、統括室へ報告する。
 
@@ -53,6 +53,7 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 - AI 指数は build.py の AI_INDEX['files'] に、レースごとに使う出力ファイル名を書く(先頭からあるものを使う)。新しい版に切り替えるときはここを書き換える。
 
 - 2026-12-14: 朝日杯FS 2026 を追加(暫定 AI 指数、特別登録19頭、races/asahifs_2026/aiindex/out/ai_index_asahifs2026_1214.csv、claude/race-asahifs_2026-aiindex 51cc70f)。build.py の RACES_AI_ONLY(歴代・検証なしのレース用)で、最新日付の ai_index_asahifs2026_MMDD.csv(_fixed があれば優先)を読む。結果は races/asahifs_2026/data/result_2026.csv があれば自動で入る。検算 45件すべて一致。
+- 2026-12-22: 朝日杯FS の振り返り(review_2026_scores.csv、6ada717)を事後評価に使い、build.py の計算と照合(±0.01、v3 の行は載せない)。有馬記念 2026 を追加(歴代 2006〜2025年 20回、races/arima_2026/data/arima_results_2006_2025.csv、claude/race-arima_2026 9d0a963)。AI 指数はまだ無く、出れば RACES_AI_ONLY の設定で自動で読む。検算 59件すべて一致。
 ## 掲載予定のレース
 - 朝日杯FS 2026(レース別チャット session_01MC3bAJtjJiY2gVadPBcQem、2026-12-14 連絡)。読み元:
   - AI 指数: races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex、CSV 名は追って連絡)
