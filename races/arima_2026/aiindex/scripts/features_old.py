@@ -37,6 +37,20 @@ EAST, WEST = {'東京', '中山'}, {'京都', '阪神'}
 SMALL = {'中山', '福島', '小倉', '札幌', '函館'}
 
 
+def east_share(x):
+    """調教師ごとの、日付より前の東西4場の出走のうち東(東京・中山)の割合。行の順は x のまま。"""
+    ok = x['調教師ID'].notna() & x['east'].notna()
+    dl = x[ok].groupby(['調教師ID', 'date'])['east'].agg(['size', 'sum']).reset_index().sort_values(['調教師ID', 'date'])
+    g = dl.groupby('調教師ID')
+    dl['cn'] = g['size'].cumsum(); dl['cs'] = g['sum'].cumsum()
+    q = x[['調教師ID', 'date']].reset_index().rename(columns={'index': '_i'})
+    qq = q[q['調教師ID'].notna()].sort_values('date')
+    m = pd.merge_asof(qq, dl[['調教師ID', 'date', 'cn', 'cs']].sort_values('date'), on='date', by='調教師ID', allow_exact_matches=False)
+    r = pd.Series(np.nan, index=q['_i'])
+    r.loc[m['_i'].values] = (m['cs'] / m['cn']).values
+    return r.values
+
+
 def u_feats(d):
     """d: per_run の出力。戻り値は race_key・horse_id と U の特徴量。すべて日付より前の走、または当日に分かる条件(出走馬の過去の脚質)から作る。"""
     d = d.sort_values(['horse_id', 'date', 'race_key']).reset_index(drop=True)
@@ -118,7 +132,9 @@ def u_feats(d):
         out[col], _ = cum_stat(x, ['騎手ID', key], 'top3')
     # 調教師の関東(東京・中山)の出走割合(東京・中山・京都・阪神の出走のうち、日付より前)と輸送
     x['east'] = np.where(x['場'].isin(EAST), 1.0, np.where(x['場'].isin(WEST), 0.0, np.nan))
-    sh, _ = cum_stat(x, ['調教師ID'], 'east', k=0.0001)
+    # 修正(12/23 切り詰め点検で不一致): cum_stat は自分の行が東西4場でないと、同じ日に東西4場の出走がある時だけ値が入り、
+    # 当日の他のレースの有無に依存していた。日付より前の累積を merge_asof で引き、自分の行の場に関係なく値を入れる。
+    sh = east_share(x)
     out['u_tr_east_share'] = sh
     out['u_transport'] = np.where(x['場'].isin(EAST), 1 - sh, np.where(x['場'].isin(WEST), sh, np.nan))
     return out
