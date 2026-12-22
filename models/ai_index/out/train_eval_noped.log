@@ -1,0 +1,8 @@
+rows 36837 4961 41798 14114 seasons [np.int64(2015), np.int64(2016), np.int64(2017), np.int64(2018), np.int64(2019), np.int64(2020), np.int64(2021), np.int64(2022), np.int64(2023), np.int64(2024), np.int64(2025), np.int64(2026)] ped rows 102
+lambdarank {'best_iter': 136, 'a': 0.9372168618936946, 'sigma': 1.1444551204504063, 'Spearman_2022': 0.5530846350949623, 'NDCG3_2022': 0.5352422683993949, 'LL3_2022': 2132.422267819985, 'alpha': 0.034082204501465485, 'beta': 0.798311808150236, 'beta_only': 0.8199218749999999, 'feats': 'base', 'obj': 'lambdarank'}
+regression {'best_iter': 249, 'a': 2.973926584847009, 'sigma': 0.36492259583177294, 'Spearman_2022': 0.5603602228913551, 'NDCG3_2022': 0.5298159244535368, 'LL3_2022': 2150.354430195357, 'alpha': 0.09280244410503671, 'beta': 0.7638907304721647, 'beta_only': 0.8199218749999999, 'feats': 'base', 'obj': 'regression'}
+binary {'best_iter': 156, 'a': 0.7591717168809483, 'sigma': 1.3805552853872771, 'Spearman_2022': 0.5480456846359609, 'NDCG3_2022': 0.5295839081910508, 'LL3_2022': 2141.6606924509174, 'alpha': 0.01756771466810345, 'beta': 0.8089157678407526, 'beta_only': 0.8199218749999999, 'feats': 'base', 'obj': 'binary'}
+lambdarank done
+regression done
+binary done
+chosen regression
