@@ -10,3 +10,4 @@ out/*.pkl
 out/**/*.pkl
 out/run1/pred_old_eval.csv
 out/models_old/
+out/pred_old_eval.csv
