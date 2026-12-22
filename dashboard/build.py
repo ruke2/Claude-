@@ -65,7 +65,7 @@ AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', '
             # 他のレースの記録にある注記を、統括室の指示で載せるもの(レース, 参照の候補, ファイル, 行の形, 前置き)
             'shared_notes': [('hanshinjf_2026', ['origin/claude/hq', 'origin/claude/race-asahifs_2026'], 'races/asahifs_2026/README.md',
                               r'^- 2歳版 AI 指数の features\.py に不具合',
-                              '統括室の指示(2026-12-22): 阪神JF の AI 指数も同じ2歳版のコード(models/ai_index の features.py)で作っているため、同じ不具合(best_* 系11個の欠損の扱い)を含む値である。修正はユーザーの承認待ちで、影響は AIモデル部が計算中。以下は朝日杯FS の記録の原文。')]}
+                              '統括室の指示(2026-12-22): 阪神JF の AI 指数も同じ2歳版のコード(models/ai_index の features.py)で作っているため、同じ不具合(best_* 系11個の欠損の扱い)を含む値である。修正はユーザーの承認待ち(影響の数値は下の 影響 の段落)。以下は朝日杯FS の記録の原文。')]}
 
 
 # ---------------------------------------------------------------- git
@@ -1061,6 +1061,40 @@ def ai_only(o, cfg, tmp):
     _tail()
 
 
+FIXBEST = {'races': ['hanshinjf_2026', 'asahifs_2026'], 'refs': ['origin/claude/model-ai-index'], 'dir': 'models/ai_index',
+           'readme_pat': r'^## 11\. best_\* 系の特徴量の不具合'}
+
+
+def fixbest_notes(o):
+    """2歳版 features.py の不具合(best_* 系)の影響を、AIモデル部の出力 CSV から注記にする。"""
+    info = pick_ref(FIXBEST['refs'], FIXBEST['dir']); ref = info['参照']; d = FIXBEST['dir'] + '/out/fixbest'
+    if 'feature_diff_summary.csv' not in ls(ref, d):
+        return
+    def kv(f):
+        t = csv(ref, f'{d}/{f}'); t.columns = ['k', 'v']; return dict(zip(t['k'], t['v']))
+    fd = kv('feature_diff_summary.csv'); sd = kv('spearman_diff.csv')
+    cp = csv(ref, f'{d}/compare.csv')
+    sp = {r['版']: float(r['Spearman']) for _, r in cp[cp['model'] == 'regression+v2+ped'].iterrows()}
+    readme = text(ref, FIXBEST['dir'] + '/README.md')
+    sec = next(i for i, ln in enumerate(readme.splitlines()) if re.search(FIXBEST['readme_pat'], ln)) + 1
+    n = lambda x: f"{int(float(x)):,}"
+    diff = f"{sd['差の平均']:+.4f}".replace('-', '−'); lo = f"{sd['95%下']:+.4f}".replace('-', '−'); hi = f"{sd['95%上']:+.4f}".replace('-', '−')
+    # README の本文に同じ数値があるか(書き写しの食い違いの検出)
+    for tok in [n(fd['新馬以外の変わった行']), n(fd['新馬以外の行']), f"{sp['現行']:.4f}", f"{sp['修正版']:.4f}", diff, f"[{lo}, {hi}]"]:
+        for race in FIXBEST['races']:
+            o.check(race, f'不具合の影響の数値 {tok} が README 11章にある', True, tok in readme)
+    in_ci = sd['95%下'] < 0 < sd['95%上']
+    body = (f"影響(AIモデル部、修正版との比較): 値が変わった行は 新馬以外 {n(fd['新馬以外の行'])}行中 {n(fd['新馬以外の変わった行'])}行、"
+            f"2023〜2025年の評価期間は {n(fd['評価期間のレース'])}レース中 {n(fd['評価期間の変わったレース'])}レース。"
+            f"評価(2023〜2025年 芝 {n(sd['レース数'])}R)の Spearman は 現行 {sp['現行']:.4f} / 修正版 {sp['修正版']:.4f}、"
+            f"差 {diff} [{lo}, {hi}]({'0 をまたぎ、誤差の範囲' if in_ci else '0 をまたがない'})。修正の採用はユーザーの判断待ち。")
+    for race in FIXBEST['races']:
+        o.add('notes', {'race_key': race, '種類': 'AI 指数の訂正', '本文': body,
+                        '出典': f"{d}/feature_diff_summary.csv・spearman_diff.csv・compare.csv、{FIXBEST['dir']}/README.md:{sec}({ref} {info['コミット']})"})
+        o.add('sources', {'race_key': race, '種類': 'AI 指数の不具合の影響(AIモデル部)', '参照': ref, 'コミット': info['コミット'],
+                          'ファイル': d + '/', '注記': '修正版の採用はユーザー判断待ち。表示中の AI 指数は従来のコードの値'})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true', help='書き出さず検算だけ')
@@ -1073,6 +1107,7 @@ def main():
         ai_index(o)
         for cfg in RACES_AI_ONLY:
             ai_only(o, cfg, tmp)
+        fixbest_notes(o)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

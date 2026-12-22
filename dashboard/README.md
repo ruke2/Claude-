@@ -56,6 +56,7 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 - 2026-12-22: 朝日杯FS の振り返り(review_2026_scores.csv、6ada717)を事後評価に使い、build.py の計算と照合(±0.01、v3 の行は載せない)。有馬記念 2026 を追加(歴代 2006〜2025年 20回、races/arima_2026/data/arima_results_2006_2025.csv、claude/race-arima_2026 9d0a963)。AI 指数はまだ無く、出れば RACES_AI_ONLY の設定で自動で読む。検算 59件すべて一致。
 - 2026-12-22: 朝日杯FS の外れの分析(races/asahifs_2026/analysis/out/post_朝日杯FS2026.md、claude/race-asahifs_2026-analysis 48bd6eb)を取り込み。表の 外れの種類 を AI 指数の各馬の行に、台帳の型を折りたたみ内に表示し、箇条書きをメモに載せる。表の馬名と出走馬の一致を検算。git の日本語ファイル名を正しく読むよう修正(core.quotePath=false)。検算 60件すべて一致。
 - 2026-12-22: 統括室の指示で、阪神JF の AI 指数の欄に 2歳版 features.py の不具合の注記(best_* 系11個の欠損の扱い、修正はユーザー承認待ち、影響は AIモデル部が計算中)を追加。原文は朝日杯FS の README(races/asahifs_2026/README.md:51)から引用し、build.py の AI_INDEX['shared_notes'] で設定する。影響の数値が出たら追記する。検算 61件すべて一致。
+- 2026-12-22: 不具合の影響(AIモデル部、models/ai_index/out/fixbest/ の feature_diff_summary.csv・spearman_diff.csv・compare.csv、README 11章、claude/model-ai-index c123bcd)を、阪神JF・朝日杯FS の AI 指数の欄に追記。数値は CSV から build.py の fixbest_notes で作り、README 11章の本文に同じ数値があることを検算。表示中の AI 指数は従来のコードの値のまま。検算 73件すべて一致。
 ## 掲載予定のレース
 - 朝日杯FS 2026(レース別チャット session_01MC3bAJtjJiY2gVadPBcQem、2026-12-14 連絡)。読み元:
   - AI 指数: races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex、CSV 名は追って連絡)
