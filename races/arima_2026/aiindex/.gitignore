@@ -6,3 +6,7 @@ data/features_old.pkl
 data/runs_old.csv
 data/pedigree_add.csv
 data/pipe_run.log
+out/*.pkl
+out/**/*.pkl
+out/run1/pred_old_eval.csv
+out/models_old/
