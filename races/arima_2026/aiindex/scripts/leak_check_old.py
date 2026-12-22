@@ -45,7 +45,12 @@ m = full[full['season'].between(2023, 2025) & (full['turf_s'] == '芝') & full['
          & (full['n'] >= 8) & ~full['条件_年齢'].astype(str).str.contains('2歳')]
 days = np.sort(m['date'].astype(str).unique())
 rng = np.random.default_rng(0)
-pick = rng.choice(days, 12, replace=False)
+perm = rng.permutation(days)
+nr = m.drop_duplicates('race_key').groupby(m.drop_duplicates('race_key')['date'].astype(str)).size()
+k = 12
+while nr.loc[perm[:k]].sum() < 20 and k < len(perm):
+    k += 1  # README 2.11 補足: 20レース未満なら同じ乱数列で日を足す
+pick = perm[:k]
 RC = RESULT_COLS + ['ラップ', '天候']
 out = []
 for D in sorted(pick):
