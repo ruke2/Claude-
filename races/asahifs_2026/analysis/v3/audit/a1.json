@@ -1,0 +1,98 @@
+{
+ "coverage": {
+  "lv_l_winafter": {
+   "nonnan": 393,
+   "nonzero": 150
+  },
+  "lv_m3_winafter": {
+   "nonnan": 449,
+   "nonzero": 263
+  },
+  "lv_l_opfig_now": {
+   "nonnan": 481,
+   "nonzero": 481
+  },
+  "lv_l_optop3_op": {
+   "nonnan": 485,
+   "nonzero": 39
+  },
+  "lv_best_beaten_fig": {
+   "nonnan": 464,
+   "nonzero": 464
+  },
+  "lv_best_win_opfig": {
+   "nonnan": 128,
+   "nonzero": 128
+  },
+  "p_l_c1": {
+   "nonnan": 483,
+   "nonzero": 483
+  },
+  "p_m3_c1": {
+   "nonnan": 485,
+   "nonzero": 485
+  },
+  "p_l_agadj": {
+   "nonnan": 483,
+   "nonzero": 482
+  },
+  "p_m3_agadj": {
+   "nonnan": 485,
+   "nonzero": 485
+  },
+  "p_best_agadj": {
+   "nonnan": 483,
+   "nonzero": 483
+  },
+  "p_l_pacefront": {
+   "nonnan": 483,
+   "nonzero": 443
+  },
+  "p_n_frontwin": {
+   "nonnan": 495,
+   "nonzero": 82
+  },
+  "w_unbeaten": {
+   "nonnan": 485,
+   "nonzero": 50
+  },
+  "w_streak": {
+   "nonnan": 495,
+   "nonzero": 94
+  },
+  "w_n_opwin": {
+   "nonnan": 495,
+   "nonzero": 9
+  },
+  "w_n_gradedwin": {
+   "nonnan": 495,
+   "nonzero": 2
+  },
+  "w_samecourse_win": {
+   "nonnan": 495,
+   "nonzero": 21
+  },
+  "w_samedist_win": {
+   "nonnan": 495,
+   "nonzero": 64
+  },
+  "w_samecourse_top3": {
+   "nonnan": 495,
+   "nonzero": 57
+  }
+ },
+ "csv_roundtrip": {
+  "C0": {
+   "mem": 0.6022267215996718,
+   "csv": 0.6023654637426922,
+   "diff": 0.00013874214302034282,
+   "max_abs_s": 0.21130772705630657
+  },
+  "V3-L": {
+   "mem": 0.6012606215475602,
+   "csv": 0.6013807297141389,
+   "diff": 0.00012010816657870294,
+   "max_abs_s": 0.20193461186197748
+  }
+ }
+}
