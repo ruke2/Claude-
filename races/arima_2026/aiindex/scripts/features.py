@@ -194,10 +194,10 @@ def build(runs, ped=None):
     for c, nm in [('finpct', 'm3_finpct'), ('tdiff', 'm3_tdiff'), ('agari_pct', 'm3_agpct'), ('fig', 'm3_fig')]:
         f[nm] = g[c].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean())
     for c, nm in [('tdiff', 'best_tdiff'), ('agari_pct', 'best_agpct'), ('fin', 'best_fin')]:
-        f[nm] = g[c].transform(lambda s: s.shift(1).cummin())
-    f['best_fig'] = g['fig'].transform(lambda s: s.shift(1).cummax())
+        f[nm] = g[c].transform(lambda s: s.shift(1).cummin().ffill())
+    f['best_fig'] = g['fig'].transform(lambda s: s.shift(1).cummax().ffill())
     d['clv_top3'] = d['clv'].where(d['top3'] == 1)
-    f['best_clv_top3'] = g['clv_top3'].transform(lambda s: s.shift(1).cummax())
+    f['best_clv_top3'] = g['clv_top3'].transform(lambda s: s.shift(1).cummax().ffill())
     # 適性(今回の条件に依存するので馬ごとにループ)
     cols = {k: np.full(len(d), np.nan) for k in ['n_sameturf', 'r_sameturf', 'n_distband', 'r_distband', 'n_sameplace', 'r_samedir']}
     turf, dist, place, dire, top3 = d['芝ダ'].values, d['距離'].values, d['場'].values, d['回り'].astype(str).values, d['top3'].values
@@ -227,13 +227,13 @@ def build(runs, ped=None):
     f['l_gain'] = sh('gain'); f['l_winmargin'] = sh('winmargin')
     for c, nm in [('figadj', 'm3_figadj'), ('pace', 'm3_pace'), ('gain', 'm3_gain')]:
         f[nm] = g[c].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean())
-    f['best_figadj'] = g['figadj'].transform(lambda s: s.shift(1).cummax())
-    f['best_agari'] = g['agari'].transform(lambda s: s.shift(1).cummin())
-    f['best_winmargin'] = g['winmargin'].transform(lambda s: s.shift(1).cummax())
+    f['best_figadj'] = g['figadj'].transform(lambda s: s.shift(1).cummax().ffill())
+    f['best_agari'] = g['agari'].transform(lambda s: s.shift(1).cummin().ffill())
+    f['best_winmargin'] = g['winmargin'].transform(lambda s: s.shift(1).cummax().ffill())
     d['clv_win'] = d['clv'].where(d['win'] == 1)
-    f['best_clv_win'] = g['clv_win'].transform(lambda s: s.shift(1).cummax())
+    f['best_clv_win'] = g['clv_win'].transform(lambda s: s.shift(1).cummax().ffill())
     d['fp_op'] = d['finpct'].where(d['clv'] >= 3)
-    f['op_best_finpct'] = g['fp_op'].transform(lambda s: s.shift(1).cummin())
+    f['op_best_finpct'] = g['fp_op'].transform(lambda s: s.shift(1).cummin().ffill())
     d['graded'] = (d['clv'] >= 4).astype(int)
     f['n_graded'] = g['graded'].cumsum() - d['graded']
     f['placechange'] = (sh('場') != d['場']).astype(float).where(f['nrun'] > 0)
@@ -248,7 +248,7 @@ def build(runs, ped=None):
     f['l_field_fig'] = sh('field_fig'); f['l_field_win'] = sh('field_win')
     f['m3_field_fig'] = g['field_fig'].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean())
     d['ff_top3'] = d['field_fig'].where(d['top3'] == 1)
-    f['best_top3_field_fig'] = g['ff_top3'].transform(lambda s: s.shift(1).cummax())
+    f['best_top3_field_fig'] = g['ff_top3'].transform(lambda s: s.shift(1).cummax().ffill())
     # レース内の相対値
     for c in ['best_fig', 'l_fig', 'l_tdiff', 'top3rate', 'jk_rate', 'best_figadj', 'l_figadj', 'l_field_fig']:
         gr = f.groupby('race_key')[c]

@@ -17,7 +17,7 @@ PARAMS = dict(learning_rate=0.05, num_leaves=31, min_data_in_leaf=100, feature_f
               bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=4, deterministic=True, force_row_wise=True,
               objective='regression', metric='l2')
 SEEDS = [0, 1, 2]
-CANDS = ['C1', 'C2', 'C3', 'C4', 'C5']
+CANDS = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6']
 UPPER = {'3勝', 'OP', 'L', 'G3', 'G2', 'G1', '重賞'}
 B = 2000
 
@@ -29,12 +29,12 @@ def load():
     f['odds'] = pd.to_numeric(f['単勝オッズ'], errors='coerce')
     f['pop'] = pd.to_numeric(f['人気'], errors='coerce')
     f['main'] = f['class'].isin(UPPER) & f['dist'].between(1800, 3000) & (f['n'] >= 8)
-    f['c5row'] = f['clv'] >= 2.33
+    f['c6row'] = f['clv'] >= 2.33  # C6 の学習行(README 2.10)
     return f.sort_values(['date', 'race_key', '馬番']).reset_index(drop=True)
 
 
 def rows_for(f, cand):
-    return f[f['c5row']] if cand == 'C5' else f
+    return f[f['c6row']] if cand == 'C6' else f
 
 
 def fit(tr, feats, seed, rounds=None, va=None):

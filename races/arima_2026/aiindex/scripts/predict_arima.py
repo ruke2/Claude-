@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import lightgbm as lgb
 from features import load_runs, load_ped, R
-from features_old import build_old, FSET, NAMES_A, FEATS_A
+from features_old import build_old, FSET, NAMES_A, FEATS_A, FEATS_U
 from features_v3 import NAMES3, GROUP3
 from feat_names import NAMES
 from train_eval_old import PARAMS, SEEDS, UPPER
@@ -45,7 +45,7 @@ if not E['馬番確定']:
     tgt['umapos'] = 0.5
 tgt['n'] = E['頭数']
 hist = f[(f['race_key'] != key) & (f['turf_s'] == '芝') & (f['class'] != '新馬') & ~f['条件_年齢'].astype(str).str.contains('2歳') & (f['season'] >= 2017)]
-if cand == 'C5':
+if cand == 'C6':
     hist = hist[hist['clv'] >= 2.33]
 hist = hist.sort_values(['date', 'race_key', '馬番'])
 MD = R + f'out/models_old/{cand}/'
@@ -104,6 +104,9 @@ f2g.update(GROUP3)
 f2g.update({'a_age': 'その他', 'a_gelding': 'その他', 'a_age3_in_open': 'その他', 'a_kinryo_rel': 'その他', 'a_kinryo_diff': 'その他',
             'a_n365': 'その他', 'a_long_rest': 'その他', 'a_long_top3': '適性', 'a_long_best_finpct': '適性', 'a_g1_n': 'レースレベル',
             'a_g1_best_finpct': 'レースレベル', 'a_g12_top3': 'レースレベル', 'a_l_pace_front': '展開・脚質', 'a_n_hipace_top3': '展開・脚質'})
+for c in FEATS_U:
+    f2g[c] = ('騎手調教師' if c.startswith('u_jk') else '展開・脚質' if c in ('u_fastest_pace', 'u_hipace_best_finpct', 'u_slowfin_top3rate', 'u_field_nfront', 'u_field_front_share')
+              else 'その他' if c in ('u_runs_since_rest', 'u_winter_top3rate', 'u_bw_vs_top3', 'u_tr_east_share', 'u_transport') else '適性')
 assert set(feats) <= set(f2g), set(feats) - set(f2g)
 k = 10 / T['sigma']
 G = pd.DataFrame(ct, columns=feats).T.groupby(lambda c: f2g[c]).sum().T * k

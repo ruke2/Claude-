@@ -19,14 +19,19 @@ for c in CANDS:
     W = W.merge(x, on=key, how='left')
 W['s_pop'] = -W['pop']
 # 温度 a・σ: 検証年 2022 の主対象(README 2.5)
+# 温度 a・σ(README 2.11): 候補ごと。2020〜2025年の行は 2022年(≤2021 学習)の主対象で、2026年の行は 2025年(≤2024 学習)の主対象で推定
 temp = {}
-v = W[(W['season'] == 2022) & W['main']]
 for c in CANDS:
-    a = fit_temperature(v[f's_{c}'].values, v['race_key'].values, v['fin'].values)
-    sig = (v[f's_{c}'] - v.groupby('race_key')[f's_{c}'].transform('mean')).std()
-    temp[c] = {'a': float(a), 'sigma': float(sig)}
+    for nm, yy in [('y2022', 2022), ('y2025', 2025)]:
+        v = W[(W['season'] == yy) & W['main']]
+        a = fit_temperature(v[f's_{c}'].values, v['race_key'].values, v['fin'].values)
+        sig = (v[f's_{c}'] - v.groupby('race_key')[f's_{c}'].transform('mean')).std()
+        temp.setdefault(c, {})[nm] = {'a': float(a), 'sigma': float(sig)}
+from common import harville_top3
 for c in CANDS:
-    W[f'p_{c}'] = softmax_by_race(temp[c]['a'] * W[f's_{c}'].fillna(0).values, W['race_key'].values)
+    aa = np.where(W['season'] == 2026, temp[c]['y2025']['a'], temp[c]['y2022']['a'])
+    W[f'p_{c}'] = softmax_by_race(aa * W[f's_{c}'].fillna(0).values, W['race_key'].values)
+    W[f'q_{c}'] = harville_top3(W[f'p_{c}'].values, W['race_key'].values)
 allodds = W.groupby('race_key')['odds'].transform(lambda s: s.notna().all())
 inv = 1 / W['odds']
 W['p_mk'] = (inv / inv.groupby(W['race_key']).transform('sum')).where(allodds)
@@ -103,6 +108,16 @@ for y in range(2020, 2026):
                    '上位3頭の3着内数': int((g.loc[r <= 3, 'fin'] <= 3).sum())})
 pd.DataFrame(ar).to_csv(OUT + 'eval_old_arima.csv', index=False, encoding='utf-8-sig')
 
+# 予測ファイル(README 2.11 必須4)
+R2 = f[['race_key', 'horse_id', 'date', '人気', '単勝オッズ']]
+X = W.merge(R2, on=['race_key', 'horse_id'], how='left')
+X['ref'] = np.where(X['class'].isin(['G1', 'G2']) & X['dist'].between(2000, 2500), 'G1G2_2000_2500', '') 
+X.loc[(X['place'].astype(str) == '中山') & (X['dist'] == 2500), 'ref'] = X['ref'] + '|中山芝2500'
+X.loc[X['race_name'].astype(str).str.contains('有馬記念'), 'ref'] = X['ref'] + '|有馬記念'
+cols = ['race_key', 'horse_id', 'date', 'season', 'fin', 'y_top3', '人気', '単勝オッズ', 'class', 'dist', 'n', 'main', 'ref'] + \
+       [f'{k}_{c}' for c in CANDS for k in ('s', 'p', 'q')] + [f's_{c}_{sd}' for c in CANDS for sd in SEEDS]
+X[cols].rename(columns={'dist': '距離', 'n': '頭数', 'main': '主対象'}).to_csv(OUT + 'pred_old_eval.csv', index=False, encoding='utf-8-sig')
+
 # 採用を勧める条件(2.7)
 main = rk[rk['対象'] == '主対象 2023〜2025'].set_index('並び')
 m26 = rk[rk['対象'] == '主対象 2026(確認)'].set_index('並び')
@@ -110,10 +125,15 @@ pm = pr[(pr['対象'] == '主対象 2023〜2025')].set_index('確率')
 cond = {'chosen': chosen, 'temp': temp}
 if chosen != 'C2':
     b = bt[(bt['対象'] == '主対象 2023〜2025') & (bt['指標'] == 'Spearman') & (bt['比較'] == f'{chosen}−C2')].iloc[0]
-    cond['a'] = bool(main.loc[chosen, 'Spearman'] > main.loc['C2', 'Spearman'] and b['改善する割合'] >= 0.95)
+    yrs = [rk[rk['対象'] == f'主対象 {y}'].set_index('並び') for y in (2023, 2024, 2025)]
+    nyr = sum(int(t.loc[chosen, 'Spearman'] > t.loc['C2', 'Spearman']) for t in yrs)
+    cond['a_years_positive'] = nyr
+    cond['a'] = bool(main.loc[chosen, 'Spearman'] > main.loc['C2', 'Spearman'] and b['改善する割合'] >= 0.975 and nyr >= 2)
+    sdt = pd.DataFrame(sd_rows).set_index('候補')
+    cond['e'] = bool(all(sdt.loc[chosen, f'seed{sd}'] > sdt.loc['C2', f'seed{sd}'] for sd in SEEDS))
     cond['b'] = bool(pm.loc[chosen, 'PL平均'] <= pm.loc['C2', 'PL平均'] and pm.loc[chosen, '3着内LL平均'] <= pm.loc['C2', '3着内LL平均'])
     cond['c'] = bool(m26.loc[chosen, 'Spearman'] > m26.loc['C2', 'Spearman'])
-    cond['final'] = chosen if (cond['a'] and cond['b'] and cond['c']) else 'C2'
+    cond['final'] = chosen if (cond['a'] and cond['b'] and cond['c'] and cond['e']) else 'C2'
 else:
     cond['final'] = 'C2'
 cond['spearman_main_final'] = float(main.loc[cond['final'], 'Spearman'])

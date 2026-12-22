@@ -120,7 +120,7 @@ def v3_feats(d):
     out['p_m3_c1'] = gt['c1'].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean()).values
     out['p_l_agadj'] = gt['agadj'].shift(1).values
     out['p_m3_agadj'] = gt['agadj'].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean()).values
-    out['p_best_agadj'] = gt['agadj'].transform(lambda s: s.shift(1).cummin()).values
+    out['p_best_agadj'] = gt['agadj'].transform(lambda s: s.shift(1).cummin().ffill()).values
     out['p_l_pacefront'] = gt['pf'].shift(1).values
     out['p_n_frontwin'] = (gt['fw'].cumsum() - tmp['fw']).values
     # ---- W: 勝ちっぷり・実績 ----
