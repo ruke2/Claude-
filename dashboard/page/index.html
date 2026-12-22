@@ -478,7 +478,9 @@
       d.append(ci, c);
     }
     for (const r of (rows('notes') || []).filter((n) => n.race_key === key() && n['種類'] === 'AI 指数の訂正')) {
-      const c = document.createElement('div'); c.style.margin = '6px 0 0'; c.style.fontWeight = '600'; c.textContent = r['本文']; d.appendChild(c);
+      const [head, ...rest] = String(r['本文']).split('\n');
+      const c = document.createElement('div'); c.style.margin = '6px 0 0'; c.style.fontWeight = '600'; c.textContent = head; d.appendChild(c);
+      if (rest.length) { const o = document.createElement('div'); o.className = 'cap'; o.style.margin = '4px 0 0'; o.textContent = `原文: ${rest.join(' ').replace(/^- /, '')}(${r['出典']})`; d.appendChild(o); }
     }
     for (const r of q.slice(0, 2)) { const c = document.createElement('div'); c.className = 'cap'; c.style.margin = '4px 0 0'; c.textContent = `原文: ${r['本文'].replace(/^- /, '')}(${r['出典']})`; d.appendChild(c); }
     el.appendChild(d);

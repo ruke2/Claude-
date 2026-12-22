@@ -61,7 +61,11 @@ AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', '
             # レース別チャットが当日に作る参考表示(AI 指数+当日オッズ)。あれば最新のものでオッズ・人気を足し、AI 値の一致を検算する
             'race_files': {'hanshinjf_2026': ('races/hanshinjf_2026', r'ai_index_hjf2026_\d{4}\.csv')},
             # 参考値である旨・人気順を超える情報が確認できていない旨を README から引用する行
-            'quotes': [r'^- 評価\(7章\)では人気順を超える情報は確認できていない', r'^- 結論: 血統と騎手ID の補正を入れても', r'^- 要因は SHAP 値']}
+            'quotes': [r'^- 評価\(7章\)では人気順を超える情報は確認できていない', r'^- 結論: 血統と騎手ID の補正を入れても', r'^- 要因は SHAP 値'],
+            # 他のレースの記録にある注記を、統括室の指示で載せるもの(レース, 参照の候補, ファイル, 行の形, 前置き)
+            'shared_notes': [('hanshinjf_2026', ['origin/claude/hq', 'origin/claude/race-asahifs_2026'], 'races/asahifs_2026/README.md',
+                              r'^- 2歳版 AI 指数の features\.py に不具合',
+                              '統括室の指示(2026-12-22): 阪神JF の AI 指数も同じ2歳版のコード(models/ai_index の features.py)で作っているため、同じ不具合(best_* 系11個の欠損の扱い)を含む値である。修正はユーザーの承認待ちで、影響は AIモデル部が計算中。以下は朝日杯FS の記録の原文。')]}
 
 
 # ---------------------------------------------------------------- git
@@ -680,6 +684,15 @@ def ai_index(o):
         for pat in AI_INDEX['quotes']:
             q = quote_lines(ref, d + '/README.md', pat, children=False)
             o.add('notes', [{'race_key': race, '種類': 'AI 指数の扱い', **x} for x in q[-1:]])
+        for (sr, srefs, spath, spat, pre) in AI_INDEX.get('shared_notes', []):
+            if sr != race:
+                continue
+            sinfo = pick_ref(srefs, spath.rsplit('/', 1)[0])
+            q = quote_lines(sinfo['参照'], spath, spat, children=False)
+            o.check(race, '共有の注記(features.py の不具合)の原文が見つかる', 1, len(q))
+            for x in q[-1:]:
+                o.add('notes', {'race_key': race, '種類': 'AI 指数の訂正', '出典': f"{x['出典']}({sinfo['参照']} {sinfo['コミット']})",
+                                '本文': pre + '\n' + x['本文']})
         rc = next(x for x in o.t['races'] if x['race_key'] == race)
         if not f:
             rc['AI指数'] = None
