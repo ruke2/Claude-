@@ -31,3 +31,4 @@
 ## 状況
 (レース別チャットが更新する)
 - 2026-12-22 JST 立ち上げ: ブランチ claude/race-arima_2026 を作成。朝日杯FS 2026 の取得スクリプト(jra_get・parse_shutuba・build_race_ids・fetch_horses・parse_results)を scripts/ に複製(有馬記念用への書き換えはデータ部が行う)。配下に AI指数担当(session_01MC3bAHJ4hx3EiMXwBKVGbM)・分析担当(session_01MC3bAJLJvPKc6KWwbx4C33)を立てた。予定タスク5件を設定(日程表)。データ部が歴代結果 2006〜2025 を取得中。
+- 2026-12-22 JST データ部: 有馬記念 2006〜2025 の全出走馬の結果を JRA 公式から取得(data/arima_results_2006_2025.csv 314行・20回、data/race_ids.csv)。20回とも中山芝2500。取消4・中止2・同着1を記録。前半3F はラップから按分で再計算。所属は出走時の調教師ページから取るよう補正(KNOWLEDGE R-01〜R-06)。

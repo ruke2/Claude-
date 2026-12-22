@@ -1,4 +1,4 @@
-"""朝日杯FS 2006〜2025年の出走馬の馬ページ(accessU)を保存する(parse_results.py の 父・母父・所属・生年月日 用)。
+"""有馬記念 2006〜2025年の出走馬の馬ページ(accessU)を保存する(parse_results.py の 父・母父・所属・生年月日 用)。
 リンクは保存済みの結果ページ(data/raw/jra_result_YYYY.html)の馬名リンクから取る。python3 -I scripts/fetch_horses.py
 """
 import re, sys, os, csv
