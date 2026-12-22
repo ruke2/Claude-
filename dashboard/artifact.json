@@ -3,15 +3,15 @@
   "type": "Data(Dashboard)",
   "assets": {
     "races": "/_blob/18c5418ee2074f82f32af66deb3a3ed4",
-    "picks": "/_blob/4bb094c4123f2e0b512e8e577f8d9301",
+    "picks": "/_blob/77de914be1c3ec6217c28fe1fdd64b5e",
     "history_races": "/_blob/a39d05dabb97539ba0db63271cd117d2",
     "history_runners": "/_blob/436fab3c4c5b7ee30cfae80da788f89d",
     "backtest": "/_blob/6229e284b4bab759202824eae4d97e5c",
     "live_eval": "/_blob/09f1d86e1bfec2fba8891699de564778",
     "bets": "/_blob/f0cf250cbcbc4ade9ed2584277c2246a",
     "notes": "/_blob/5e7ee3d476b38f5e54e8ebe5217d1a49",
-    "sources": "/_blob/78d8ce1fa3a3aeaf34f6a4768b2d8560",
-    "checks": "/_blob/c9290a416da8c80728cb290e6c01a323",
+    "sources": "/_blob/e4e137885c63d8a0db3814499551e594",
+    "checks": "/_blob/0c2658ae68ab37d7158c9ccba5c5f6f3",
     "ai_eval": "/_blob/685c4aa000d6f6d9736b658f81f3f371"
   },
   "slug": "ef6e799d-447b-47d7-941c-0aa9470eeed2"

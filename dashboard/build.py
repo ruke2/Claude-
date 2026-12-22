@@ -875,8 +875,8 @@ def ai_only(o, cfg, tmp):
                 top = [x['馬名'] for x in fin[:3]]
                 names = [x['馬名'] for x in pk if x.get('確定単勝')]
                 mw, mp3 = market([next(x['確定単勝'] for x in pk if x['馬名'] == n) for n in names])
-                aw = {x['馬名']: x['AI勝率%'] / 100 for x in pk}; ap = {x['馬名']: x['AI3着内率%'] / 100 for x in pk}
-                o.check(race, '事後評価: AI勝率の合計 = 1(表示値の丸めを除く)', True, abs(sum(aw.values()) - 1) < 1e-3)
+                aw = {x['馬名']: x.get('AI勝率_元', x['AI勝率%'] / 100) for x in pk}; ap = {x['馬名']: x.get('AI3着内率_元', x['AI3着内率%'] / 100) for x in pk}  # 丸める前の値で計算
+                o.check(race, '事後評価: AI勝率の合計 = 1', True, abs(sum(aw.values()) - 1) < 1e-6)
                 for label, odds, w, p3 in [('人気だけ(確定単勝)', '確定', dict(zip(names, mw)), dict(zip(names, mp3))),
                                            (f"AI指数({rc.get('AI指数の版') or ''})", '(オッズ不使用)', aw, ap)]:
                     rk = sorted(p3, key=lambda k: -p3[k])
@@ -961,7 +961,7 @@ def ai_only(o, cfg, tmp):
                         '人気だけ3着内%': round(mk[h['馬名']] * 100, 3) if h['馬名'] in mk else None, 'モデル/人気': None,
                         '着順': None, '確定人気': None, '確定単勝': None, '騎手': h.get('騎手'),
                         'AI指数': round(float(h['AI指数']), 1), 'AI順位': int(h['AI順位']),
-                        'AI勝率%': round(float(h['AI勝率']) * 100, 2), 'AI3着内率%': round(float(h['AI3着内率']) * 100, 2),
+                        'AI勝率%': round(float(h['AI勝率']) * 100, 2), 'AI勝率_元': float(h['AI勝率']), 'AI3着内率_元': float(h['AI3着内率']), 'AI3着内率%': round(float(h['AI3着内率']) * 100, 2),
                         '押し上げた要因': h['押し上げた要因'], '押し下げた要因': h['押し下げた要因']})
     # レースのフォルダの out/: 前日・当日オッズと AI の表、各馬の短評、全体の見立て(どれも最新の日付を使う)
     rout = ls(ref, f'{d}/out')
