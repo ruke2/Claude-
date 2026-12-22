@@ -82,9 +82,13 @@ for rk, g in d.groupby('race_key', sort=False):
         if m == '人気':
             pop = pd.to_numeric(g['人気'], errors='coerce').values
             od = pd.to_numeric(g['単勝オッズ'], errors='coerce').values
-            if np.isnan(pop).any() or np.isnan(od).any():
+            if np.isnan(pop).any():
                 r['skip_' + m] = 1; continue
-            sc = -pop; p = (1 / od) / (1 / od).sum(); q = harville(p)
+            sc = -pop
+            if np.isnan(od).any():   # オッズが欠けるレースは順位の指標だけ(確率の指標は欠損)
+                p = q = None
+            else:
+                p = (1 / od) / (1 / od).sum(); q = harville(p)
         else:
             sc = g['s_' + m].values.astype(float)
             if 'p_' + m in g.columns:
@@ -97,6 +101,8 @@ for rk, g in d.groupby('race_key', sort=False):
         r['sp_' + m] = spearman(sc, -fin) if n > 2 else np.nan
         r['nd_' + m] = float((gain / np.log2(np.arange(2, 2 + len(gain)))).sum() / IDEAL)
         r['t3_' + m] = int((fin[o[:3]] <= 3).sum()); r['w1_' + m] = int(fin[o[0]] == 1)
+        if p is None:
+            r['pl_' + m] = r['ll_' + m] = r['psum_' + m] = np.nan; continue
         oo = [i for i in np.argsort(fin, kind='stable') if fin[i] <= 3][:3]; used = 0.0; pl = 0.0
         for i in oo:
             pl -= np.log(max(p[i], 1e-12) / max(1 - used, 1e-12)); used += p[i]
@@ -113,9 +119,10 @@ R.to_csv(a.out + '_per_race.csv', index=False, encoding='utf-8-sig')
 MET = {'sp': ('Spearman', 'mean', 1), 'nd': ('NDCG@3', 'mean', 1), 't3': ('上位3頭の3着内数', 'mean', 1), 'w1': ('1位の勝率', 'mean', 1),
        'pl': ('PL', 'sum', -1), 'll': ('3着内LL', 'sum', -1)}
 out = {'pred': a.pred, 'filter': a.filter, 'years': a.years, 'races': int(len(R)), 'horses': int(R['n'].sum()),
-       'psum_maxdev': {m: float((R['psum_' + m] - 1).abs().max()) for m in methods}, 'level': {}, 'diff': {}, 'year_diff': {}}
+       'psum_maxdev': {m: float((R['psum_' + m] - 1).abs().max()) for m in methods}, 'prob_races': {m: int(R['pl_' + m].notna().sum()) for m in methods}, 'level': {}, 'diff': {}, 'year_diff': {}}
 for m in methods:
     out['level'][m] = {MET[k][0]: float(getattr(R[k + '_' + m], MET[k][1])()) for k in MET}
+    out['level'][m].update({'PL平均': float(R['pl_' + m].mean()), '3着内LL平均': float(R['ll_' + m].mean())})
 rng = np.random.default_rng(a.seed); n = len(R)
 idx = [rng.integers(0, n, n) for _ in range(a.boot)]
 for c in cands:
@@ -125,7 +132,8 @@ for c in cands:
         dd = (R[k + '_' + c] - R[k + '_' + a.base]).values
         f = np.nanmean if agg == 'mean' else np.nansum
         bs = np.array([f(dd[i]) for i in idx])
-        res[nm] = {'差': float(f(dd)), '95%下': float(np.percentile(bs, 2.5)), '95%上': float(np.percentile(bs, 97.5)),
+        ok = ~np.isnan(dd)
+        res[nm] = {'差': float(f(dd)), 'レース数': int(ok.sum()), '差のレース平均': float(np.nanmean(dd)), '95%下': float(np.percentile(bs, 2.5)), '95%上': float(np.percentile(bs, 97.5)),
                    '改善割合': float(np.mean(sgn * bs > 0))}
     out['diff'][f'{c}−{a.base}'] = res
     out['year_diff'][f'{c}−{a.base}'] = {int(y): {'Spearman差': float((g['sp_' + c] - g['sp_' + a.base]).mean()), 'PL差': float((g['pl_' + c] - g['pl_' + a.base]).sum()),
