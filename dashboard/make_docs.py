@@ -25,6 +25,7 @@ DESC = {
     'notes': ('判断とメモ', 'README・KNOWLEDGE の判断・振り返り・教訓を原文のまま引用(ファイルと行番号付き)'),
     'sources': ('出典', 'レースごとの読み元ファイル・ブランチ・コミット'),
     'checks': ('検算', 'build.py が行った検算(README の記載値との照合など)と結果'),
+    'ai_eval': ('AI 指数の評価(2023〜2025年)', 'AIモデル部の評価のうち、この版の AI 指数と人気順の、着順との順位相関・1位の勝率・1位の3着内率'),
 }
 for k, url in A['assets'].items():
     t, d = DESC[k]
@@ -36,5 +37,5 @@ for k, url in A['assets'].items():
 html = open(os.path.join(H, 'page', 'index.html'), encoding='utf-8').read()
 json.dump({'text': html}, open(os.path.join(OUT, 'files_index.html.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 json.dump({'title': '競馬予想ダッシュボード', 'lang': 'ja'}, open(os.path.join(OUT, 'dash_meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)
-json.dump({'race': 'japancup_2026'}, open(os.path.join(OUT, 'dash_params.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+json.dump({'race': ''}, open(os.path.join(OUT, 'dash_params.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('作成:', sorted(os.listdir(OUT)))

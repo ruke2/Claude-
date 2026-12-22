@@ -7,6 +7,11 @@
 
 ## 状況
 - 2026-12-10: 初回公開。掲載は ジャパンカップ 2026・チャンピオンズC 2026・阪神JF 2026 の3レース。build.py の検算 28件すべて一致。
+- 2026-12-10: ユーザー評価(表ばかり・動線が分かりにくい・もっと図に)を受けて作り直し、同じ URL に再公開。検算 30件すべて一致。
+- 2026-12-11: 阪神JF に AI 指数(参考値、models/ai_index/out/ai_index_hjf2026_regression_v2_ped.csv、claude/model-ai-index e9affef)を追加。AI 指数・AI 順位・押し上げ/押し下げの要因の図と、人気順を超える情報は確認できていない旨(README の原文)を表示。レース後は順位の流れ図に AI 順位 → 着順 が入る。検算 34件すべて一致。
+- 2026-12-12: 誤読の指摘を受けて修正。検証の推移図に、どのモデルか(オッズを含むモデル、AI 指数ではない)と、大きさの目安(1年平均の差、年単位ブートストラップで合計が負になる割合)を表示。AI 指数の評価図(2023〜2025年、AI と人気順の順位相関・1位の勝率・1位の3着内率、out/eval_rank.csv)を追加。検算 37件すべて一致。
+- 2026-12-13: 阪神JF の当日参考表示(races/hanshinjf_2026/out/ai_index_hjf2026_1213.csv、5bdc399、単勝 14:15)を取り込み、人気・単勝を表示。順位の流れ図が 人気 → AI 順位 で出る。AI 指数の値は AIモデル部の出力と一致を検算。build.py の AI_INDEX['race_files'] で、同じ名前の形の最新ファイルを自動で使う。検算 38件すべて一致。
+- 2026-12-13 夜: 阪神JF の結果(data/result_2026.csv、d278cf6)と振り返りの事後成績(out/review_2026_scores.csv)を取り込み、AI 指数を訂正版(out/ai_index_hjf2026_1213_fixed.csv、afc507b)に差し替え。訂正の旨と影響(上位8頭は同じ、9・10位の入れ替わり、指数差最大 0.445)を画面に表示。build.py は _fixed のファイルがあればそれを優先する。検算 42件すべて一致。
 
 ## ファイル
 ```
@@ -17,17 +22,12 @@ make_docs.py       ダッシュボードのストアに書く文書を publish/ 
 artifact.json      公開先の URL と、アップロード済みデータファイルの /_blob/<id>
 ```
 
-## 画面の構成
-- レース一覧(カード): 日程・状態・予想を出したか・モデルの扱い(暫定は黄色)・1着。押すと下にレースの画面。
-- 歴代の1番人気の成績(レース別、横並びの比較)。
-- レースの画面:
-  - 要約(今年の予想、モデルの扱い、検証での PL 差の合計、歴代の年数)
-  - 判断(原文): 予想を出さなかった判断・理由、モデルの採否を README から行ごと引用(ファイル:行番号付き)
-  - 今年の予想と結果(馬ごとのモデル3着内スコアと人気だけの比較図、表)。公表していない記録値はその旨を表示
-  - 今年の事後評価(PL・3着内LL)、買い目案と収支(公表した案と、参考の仮案を区別)
-  - 歴代の結果(1〜3着の人気の図、人気別の勝率・3着内率、年ごとの表)
-  - モデルと人気の事後成績の推移(検証値。実際に予想を出した年ではないことを明記)
-  - メモ(振り返り・収支の記録)、ナレッジ(KNOWLEDGE.md の番号付き項目)、出典と検算
+## 画面の構成(2026-12-10 作り直し)
+- 動線は3段: トップ(レースのカード) → レースの画面(図) → 詳細(折りたたみ)。レースの画面の左上 ← レース一覧へ で戻る。
+- トップ: カードに レース名・日付・予想を公表したか・結果の状態・1〜3着の人気と馬名・モデル上位8頭に入った3着内(n/3)とモデル1位の着順。下に 歴代の1番人気の勝率・3着内率(レース別の横棒)。
+- レースの画面(上から): 要点の4タイル(1〜3着、モデル上位8頭の3着内、事後の PL モデル対人気、歴代の1番人気の勝率)→ 人気・モデルの順位と実際の着順(各馬を3列の順位に置いて線で結ぶ図)→ 歴代の1〜3着の人気(ヒートマップ)と、モデルと人気の成績差の推移(検証の PL 差の累積の折れ線)→ 勝ち馬の人気(年ごとの棒)。
+- 詳細(折りたたみ): 判断と理由(README 原文・行番号付き)、今年の予想と結果の表、事後評価と買い目・収支、歴代の結果の表、検証値の表、振り返りとナレッジ、出典と検算。
+- 予想を出さなかったレースは、レースの画面の最初に 予想は出していない と、図のモデルの順位が公表した予想ではない記録値であることを表示する。
 
 ## 数値の出どころ(build.py)
 - 歴代の結果: japancup/data/japancup_1990_2026_data.csv、races/championscup_2026/data/cc_2000_2026_data.csv、races/hanshinjf_2026/data/hjf_results_2006_2025.csv(取消・除外・不出走は除く)。
@@ -41,13 +41,24 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 1. 最新を取る: `git fetch origin claude/hq claude/race-<名> claude/model-ai-index`
 2. 新しいレースを足す場合: build.py の RACES に1行足す(`races/<名>/` が CC と同じ形なら adapter は `races`。違う形なら adapter 関数を足す)。読み元の参照は候補のうちフォルダを最後に更新したものが自動で選ばれる。README の判断の行を引用する正規表現も、必要なら adapter に足す。
 3. 集約: `python3 dashboard/build.py`。検算に不一致があると書き出さずに止まる(原因を直してから進む)。`--check` で書き出さずに検算だけできる。
-4. データのアップロード: Claude が Artifact ツールで data/*.json を1ファイルずつアップロードする(url=公開先、asset: true)。返ってきた /_blob/<id> で artifact.json の assets を書き換える。
+4. データのアップロード: Claude が data/*.json をアップロードする(Artifact ツールの asset: true、または claude-artifacts の upload_asset。slug は artifact.json)。返ってきた /_blob/<id> で artifact.json の assets を書き換える。
 5. 文書を作る: `python3 dashboard/make_docs.py`(page/index.html を変えたときもこれで反映される)。
-6. 書き込み: Claude が ArtifactData の batch で、datasets/<名>(10件)と files/index.html を publish/ の JSON から set する(各文書の if_version は直前に読んだ版)。同じ URL のまま更新される。
+6. 書き込み: Claude が ArtifactData の batch(または claude-artifacts の db_write_files)で、datasets/<名>(10件)と files/index.html を publish/ の JSON から set する(各文書の if_version は直前に読んだ版)。同じ URL のまま更新される。
 7. 古いアップロード(前の /_blob/<id>)を Artifact の delete(path に id)で消す。
 8. dashboard/ をコミットして claude/dashboard に push し、統括室へ報告する。
 
 ## 注意
 - 回収率や的中を保証するものではない。事後評価・収支は1レースの値で、モデルの良し悪しは判断できない。
 - データファイル(attached file)は、ページを開ける人なら誰でも全行を読める。
-- AI 指数(models/ai_index)は未出力。出力ファイルが models/ai_index/out/ に入ったら、build.py の ai_index で読み込み、予想の表に列を足す(未実装)。
+- AI 指数は build.py の AI_INDEX['files'] に、レースごとに使う出力ファイル名を書く(先頭からあるものを使う)。新しい版に切り替えるときはここを書き換える。
+
+- 2026-12-14: 朝日杯FS 2026 を追加(暫定 AI 指数、特別登録19頭、races/asahifs_2026/aiindex/out/ai_index_asahifs2026_1214.csv、claude/race-asahifs_2026-aiindex 51cc70f)。build.py の RACES_AI_ONLY(歴代・検証なしのレース用)で、最新日付の ai_index_asahifs2026_MMDD.csv(_fixed があれば優先)を読む。結果は races/asahifs_2026/data/result_2026.csv があれば自動で入る。検算 45件すべて一致。
+- 2026-12-22: 朝日杯FS の振り返り(review_2026_scores.csv、6ada717)を事後評価に使い、build.py の計算と照合(±0.01、v3 の行は載せない)。有馬記念 2026 を追加(歴代 2006〜2025年 20回、races/arima_2026/data/arima_results_2006_2025.csv、claude/race-arima_2026 9d0a963)。AI 指数はまだ無く、出れば RACES_AI_ONLY の設定で自動で読む。検算 59件すべて一致。
+## 掲載予定のレース
+- 朝日杯FS 2026(レース別チャット session_01MC3bAJtjJiY2gVadPBcQem、2026-12-14 連絡)。読み元:
+  - AI 指数: races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex、CSV 名は追って連絡)
+  - 当日の参考表示(AI順位・指数・単勝・人気)・結果: races/asahifs_2026/out/・data/(ブランチ claude/race-asahifs_2026)
+  - 外れの分析: races/asahifs_2026/analysis/(ブランチ claude/race-asahifs_2026-analysis)
+  - 日程(JST): 12/18 夕 枠順確定版、12/19 20:00 前日オッズ版、12/20 14:30(仮)最終版、12/20 18:00 結果
+  - 歴代の結果データは作らない予定(12/14 返信)。adapter は歴代なしでも動くようにし、歴代・検証の図は データなし と表示する。CSV 名・コミットIDは版ごとに連絡が来る。訂正版は _fixed 命名。
+  - 取り込み方: 阪神JF と同じ形(出走表+AI 指数の参考表示+結果)なので、build.py の RACES に1行と、AI_INDEX['race_files'] に1行足す。歴代の結果ファイルの有無はレースのフォルダができてから確認する。
