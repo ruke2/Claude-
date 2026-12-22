@@ -33,7 +33,7 @@
 .kd .tile b{display:block;font-family:var(--font-anthropic-serif);font-weight:400;font-size:28px;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .kd .tile b.t{font-family:var(--font-anthropic-sans);font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium)}
 .kd .tile .s{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
-.kd .banner{border-left:3px solid var(--color-warn);background:var(--color-panel);padding:10px 14px;border-radius:0 var(--cds-radius) var(--cds-radius) 0}
+.kd .banner{border-left:3px solid var(--color-warn);background:var(--color-panel);padding:10px 14px;border-radius:0 var(--cds-radius) var(--cds-radius) 0;overflow-wrap:anywhere}
 .kd .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:var(--cds-gap-lg)}
 .kd .chart{position:relative;min-height:320px}
 .kd .chart.mid{min-height:260px}
@@ -510,8 +510,11 @@
       const pr = document.createElement('div'); pr.textContent = `AI勝率 ${fmt(r['AI勝率%'], 1)}%・AI3着内率 ${fmt(r['AI3着内率%'], 1)}%` + (r['人気'] != null ? `・単勝 ${fmt(r['単勝オッズ'], 1)}倍(${r['人気']}番人気)` : '');
       if (r['短評']) { const c = document.createElement('div'); c.className = 'comment'; c.textContent = r['短評']; why.append(c); }
       why.append(pr);
+      if (r['外れ']) { const m = document.createElement('div'); const mb = document.createElement('b'); mb.textContent = '外れの分析: '; m.append(mb, r['外れ']); why.append(m); }
       const det = document.createElement('details'); const sm = document.createElement('summary'); sm.textContent = '要因の数値(SHAP 値)';
-      det.append(sm, up, dn); why.append(det);
+      det.append(sm, up, dn);
+      if (r['当てはまった型']) { const ty = document.createElement('div'); const tb = document.createElement('b'); tb.textContent = '当てはまった型: '; ty.append(tb, String(r['当てはまった型']).split('; ').join('、')); det.append(ty); }
+      why.append(det);
       el.append(rk, nm, tr, v, why);
     }
   });

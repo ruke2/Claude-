@@ -45,7 +45,8 @@ RACES_AI_ONLY = [
      'comment_csv': r'comments_asahifs2026_(\d{4})\.csv', 'comment_md': r'overview_asahifs2026_(\d{4})\.md',
      'odds_csv': r'ai_odds_asahifs2026_(\d{4}(?:_\d{4})?)\.csv',  # いずれもレースのフォルダの out/(最新の日付を使う)
      'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- \d{4}-\d\d-\d\d \d\d:\d[\dx] JST AI指数担当', 'AI 指数の状況'),
-                (r'^- 2歳版 AI 指数の features\.py に不具合', 'AI 指数の訂正')]},
+                (r'^- 2歳版 AI 指数の features\.py に不具合', 'AI 指数の訂正')],
+     'analysis_refs': ['origin/claude/race-asahifs_2026-analysis'], 'analysis_dir': 'races/asahifs_2026/analysis/out', 'analysis_md': r'post_.*\.md'},
 ]
 RACES_AI_ONLY.append(
     {'key': 'arima_2026', 'dir': 'races/arima_2026', 'refs': ['origin/claude/race-arima_2026', 'origin/claude/hq'],
@@ -65,7 +66,7 @@ AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', '
 
 # ---------------------------------------------------------------- git
 def git(*a, binary=False):
-    r = subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=not binary)
+    r = subprocess.run(['git', '-c', 'core.quotePath=false', *a], cwd=ROOT, capture_output=True, text=not binary)
     if r.returncode != 0:
         raise RuntimeError(f'git {" ".join(a)}: {r.stderr}')
     return r.stdout
@@ -870,6 +871,32 @@ def ai_only(o, cfg, tmp):
                        'AI上位8頭の3着内': sum(1 for x in pk if x['AI順位'] <= 8 and x['馬名'] in t3),
                        'AI1位の着順': next(x['着順'] for x in pk if x['AI順位'] == 1)})
             src_row(o, race, '2026年の結果', ref, f'{d}/data/result_2026.csv', info)
+            # 外れの分析(分析担当)。馬ごとの表から 外れ・当てはまった型 を取り、残りの箇条書きをメモに載せる
+            if cfg.get('analysis_refs'):
+                try:
+                    ainf = pick_ref(cfg['analysis_refs'], cfg['analysis_dir'])
+                    mds = [f2 for f2 in ls(ainf['参照'], cfg['analysis_dir']) if re.fullmatch(cfg['analysis_md'], f2)]
+                except SystemExit:
+                    mds = []
+                if mds:
+                    path = f"{cfg['analysis_dir']}/{mds[-1]}"
+                    lines = text(ainf['参照'], path).splitlines()
+                    rows = [[c.strip() for c in ln.strip().strip('|').split('|')] for ln in lines if ln.startswith('|')]
+                    head, body = rows[0], rows[2:]
+                    byname = {x['馬名']: x for x in pk}
+                    hit = 0
+                    for r in body:
+                        rec = dict(zip(head, r))
+                        x = byname.get(rec.get('馬名'))
+                        if x is not None:
+                            hit += 1
+                            x['外れ'] = rec.get('外れ') or None
+                            x['当てはまった型'] = rec.get('当てはまった馬の型') or None
+                    o.check(race, f'外れの分析の表の馬名が出走馬と一致({mds[-1]})', len(pk), hit)
+                    bullets = [ln for ln in lines if ln.startswith('- ')]
+                    o.add('notes', {'race_key': race, '種類': '外れの分析', '出典': path, '本文': '\n'.join(bullets)})
+                    o.add('sources', {'race_key': race, '種類': '外れの分析', '参照': ainf['参照'], 'コミット': ainf['コミット'],
+                                      'ファイル': path, '注記': '分析担当。馬ごとの 外れ・型 は AI 指数の欄に表示'})
             # 事後評価: 振り返りの値(review_2026_scores.csv)があればそれを表示し、build.py の計算と照合する。無ければ build.py の計算を表示
             mine = []
             if len(fin) >= 3:
