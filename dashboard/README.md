@@ -58,6 +58,7 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 - 2026-12-22: 統括室の指示で、阪神JF の AI 指数の欄に 2歳版 features.py の不具合の注記(best_* 系11個の欠損の扱い、修正はユーザー承認待ち、影響は AIモデル部が計算中)を追加。原文は朝日杯FS の README(races/asahifs_2026/README.md:51)から引用し、build.py の AI_INDEX['shared_notes'] で設定する。影響の数値が出たら追記する。検算 61件すべて一致。
 - 2026-12-22: 不具合の影響(AIモデル部、models/ai_index/out/fixbest/ の feature_diff_summary.csv・spearman_diff.csv・compare.csv、README 11章、claude/model-ai-index c123bcd)を、阪神JF・朝日杯FS の AI 指数の欄に追記。数値は CSV から build.py の fixbest_notes で作り、README 11章の本文に同じ数値があることを検算。表示中の AI 指数は従来のコードの値のまま。検算 73件すべて一致。
 - 2026-12-22: 阪神JF の不具合の注記の引用元を、阪神JF の README(races/hanshinjf_2026/README.md:258、claude/race-hanshinjf_2026 4386efb)に切り替え。検算 73件すべて一致。
+- 2026-12-23: 有馬記念の登録段階の暫定 AI 指数(古馬版 C4、races/arima_2026/aiindex/out/ai_index_arima2026_1223.csv、claude/race-arima_2026-aiindex 59fd243、20頭)を取り込み、暫定として表示。古馬版は2歳版(AIモデル部)とは別のモデルなので、2歳版の README の引用と評価図は付けず、版・学習データは同じ日付の _meta.json から読む(RACES_AI_ONLY の ai_family)。要因の列名の揺れ(…(指数pt))に対応。馬番が未定のときは馬番を表示しない。meta の頭数 16 と表の 20頭の違いは仮定欄にそのまま表示。検算 76件すべて一致。
 ## 掲載予定のレース
 - 朝日杯FS 2026(レース別チャット session_01MC3bAJtjJiY2gVadPBcQem、2026-12-14 連絡)。読み元:
   - AI 指数: races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex、CSV 名は追って連絡)

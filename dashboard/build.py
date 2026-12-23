@@ -51,6 +51,8 @@ RACES_AI_ONLY = [
 RACES_AI_ONLY.append(
     {'key': 'arima_2026', 'dir': 'races/arima_2026', 'refs': ['origin/claude/race-arima_2026', 'origin/claude/hq'],
      'ai_refs': ['origin/claude/race-arima_2026-aiindex'], 'ai_dir': 'races/arima_2026/aiindex/out',
+     # 古馬版(C4)は2歳版とは別のモデル: 2歳版の README の引用・評価は付けない。版・学習データは表と同じ日付の _meta.json から
+     'ai_family': 'old', 'ai_model_name': '古馬版 AI 指数',
      'ai_pattern': r'ai_index_arima2026_(\d{4})(_fixed)?\.csv', 'history_file': 'data/arima_results_2006_2025.csv',
      'comment_csv': r'comments_arima2026_(\d{4})\.csv', 'comment_md': r'overview_arima2026_(\d{4})\.md',
      'odds_csv': r'ai_odds_arima2026_(\d{4}(?:_\d{4})?)\.csv',
@@ -988,6 +990,26 @@ def ai_only(o, cfg, tmp):
             assum = [x for x in assum if not x.startswith('騎手')]
             src_jk = a['騎手_由来'].iloc[0] if '騎手_由来' in a.columns else ''
             assum.insert(0, f"騎手: 出馬表 {um} と{len(a)}頭一致" + ('' if '出馬表' in str(src_jk) else f"(ファイルの由来列は「{src_jk}」と表示されているが、値は出馬表のもの)"))
+    # 要因の列名の揺れ(「押し上げた要因(指数pt)」など)をそろえる
+    for k in ['押し上げた要因', '押し下げた要因']:
+        if k not in a.columns:
+            c = next((c for c in a.columns if str(c).startswith(k)), None)
+            if c:
+                a = a.rename(columns={c: k})
+    # 馬番が未定(登録段階)なら、馬番は表示しない
+    if '馬番_由来' in a.columns and a['馬番_由来'].astype(str).str.contains('未定').all():
+        assum.append(f"馬番: {a['馬番_由来'].iloc[0]}")
+        a['馬番'] = np.nan
+    if '馬場_仮定' in a.columns and a['馬場_仮定'].notna().all():
+        assum.append('馬場: ' + '・'.join(sorted(set(a['馬場_仮定'].astype(str)))) + '(仮定)')
+    if '注記' in a.columns and a['注記'].nunique() == 1:
+        o.add('notes', {'race_key': race, '種類': 'AI 指数の扱い', '本文': str(a['注記'].iloc[0]), '出典': f"{cfg['ai_dir']}/{f} の 注記 列(全{len(a)}行同じ)"})
+    meta_f = f.replace('.csv', '_meta.json')
+    if meta_f in allf:
+        mj = json.loads(text(aref, f"{cfg['ai_dir']}/{meta_f}"))
+        # meta の頭数(フルゲート等の想定)と、表の行数(登録馬)が違うときは、そのまま表示する
+        if '頭数' in mj and int(mj['頭数']) != len(a):
+            assum.append(f"頭数: 表は{len(a)}頭(登録段階)、{meta_f} の 頭数 は {mj['頭数']}")
     has_odds = '単勝' in a.columns and a['単勝'].notna().any()
     pop = next((c for c in ['人気', '人気_y', '人気_x'] if c in a.columns), None)
     mk = {}
@@ -1040,22 +1062,32 @@ def ai_only(o, cfg, tmp):
         body = [ln for ln in text(ref, f'{d}/out/{fm}').splitlines() if not ln.startswith('#') and not ln.startswith('|')]
         o.add('notes', {'race_key': race, '種類': 'AI 指数の見立て', '出典': f'{d}/out/{fm}', '本文': '\n'.join(body).strip()})
         src_row(o, race, '全体の見立て', ref, f'{d}/out/{fm}', info, '見出しと表を除いて表示')
-    meta_files = [x for x in allf if x.endswith('_regression_v2_ped_meta.json') and 'nojk' not in x]
-    meta = json.loads(text(aref, f"{cfg['ai_dir']}/{meta_files[0]}")) if meta_files else {}
+    old = cfg.get('ai_family') == 'old'
+    if old:
+        mf = f.replace('.csv', '_meta.json')
+        mj = json.loads(text(aref, f"{cfg['ai_dir']}/{mf}")) if mf in allf else {}
+        meta = {'version': f"{cfg['ai_model_name']} {mj.get('cand', '')}".strip(), 'train_rows': mj.get('train_rows'), 'train_max_date': mj.get('train_max_date', '')}
+        rc['モデル'] = f"{meta['version']}(参考値)"
+        rc['モデルの扱い'] = '参考値(人気順の並びに届かない。正式採用はユーザー承認待ち)'
+        if mj.get('馬番確定') is False:
+            rc['暫定'] = True
+        rc['AI指数の評価'] = 'このレースのチャットが作った古馬版の AI 指数で、2歳版(AIモデル部)とは別のモデル。評価の結論は下の原文のとおり。'
+    else:
+        meta_files = [x for x in allf if x.endswith('_regression_v2_ped_meta.json') and 'nojk' not in x]
+        meta = json.loads(text(aref, f"{cfg['ai_dir']}/{meta_files[0]}")) if meta_files else {}
     rc.update({'AI指数': f"{cfg['ai_dir']}/{f}", 'AI指数の版': meta.get('version'), 'AI1位': a.sort_values('AI順位').iloc[0]['馬名'],
-               'AI指数の学習データ': f"{meta.get('train_rows')}頭(〜{str(meta.get('train_max_date', ''))[:10]})" if meta else None,
+               'AI指数の学習データ': (f"{meta.get('train_rows')}{'行' if old else '頭'}(〜{str(meta.get('train_max_date', ''))[:10]})" if meta else None),
                'AI指数の仮定': ' / '.join(assum) or None, '予想の時点': rc.get('予想の時点') or when, '頭数_登録': int(len(a))})
     o.add('sources', {'race_key': race, '種類': 'AI 指数(参考値)', '参照': aref, 'コミット': ainfo['コミット'],
                       'ファイル': f"{cfg['ai_dir']}/{f}", '注記': ('仮定: ' + ' / '.join(assum)) if assum else ''})
-    # AI 指数の評価(同じ版のモデル。AIモデル部の評価をそのまま使う)
-    src = [x for x in o.t['ai_eval'] if x['model'] == meta.get('version')]
+    # AI 指数の評価(同じ版のモデル。AIモデル部の評価をそのまま使う)。古馬版は2歳版の評価を付けない
     seen = set()
-    for x in [y for y in o.t['ai_eval'] if y['model'] in (meta.get('version'), '人気順')]:
+    for x in ([] if old else [y for y in o.t['ai_eval'] if y['model'] in (meta.get('version'), '人気順')]):
         k = (x['model'], x['対象'])
         if k in seen:
             continue
         seen.add(k); o.add('ai_eval', {**x, 'race_key': race})
-    for pat in AI_INDEX['quotes']:
+    for pat in ([] if old else AI_INDEX['quotes']):
         q = quote_lines(pick_ref(AI_INDEX['refs'], AI_INDEX['dir'])['参照'], AI_INDEX['dir'] + '/README.md', pat, children=False)
         o.add('notes', [{'race_key': race, '種類': 'AI 指数の扱い', **x} for x in q[-1:]])
     _tail()

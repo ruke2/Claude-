@@ -118,13 +118,16 @@
 
     <div class="block" id="ai-index">
       <h2>AI 指数(参考値)</h2>
-      <p class="cap">AIモデル部の AI 指数。オッズ・人気を入れずに、過去の成績・血統・騎手などから出した指数で、50 が出走馬の平均。棒は 50 からの差。要因は、その馬の指数を押し上げた・押し下げた項目の上位3つ(SHAP 値、単位はスコア。因果ではない)。</p>
+      <p class="cap" id="ai-cap-2yo">AIモデル部の AI 指数。オッズ・人気を入れずに、過去の成績・血統・騎手などから出した指数で、50 が出走馬の平均。棒は 50 からの差。要因は、その馬の指数を押し上げた・押し下げた項目の上位3つ(SHAP 値、単位はスコア。因果ではない)。</p>
+      <p class="cap" id="ai-cap-old" hidden>このレースのチャットが作った古馬版の AI 指数。オッズ・人気を入れずに、過去の成績・騎手などから出した指数で、50 が出走馬の平均。棒は 50 からの差。要因は、その馬の指数を押し上げた・押し下げた項目の上位3つ(単位は指数pt。因果ではない)。</p>
       <div data-draw="ai-note"></div>
+      <div id="ai-eval-wrap">
       <h3 style="margin:18px 0 4px">AI 指数の順位と人気順、どちらが着順に近かったか(2023〜2025年の評価)</h3>
       <p class="cap">AIモデル部の評価(2歳戦、新馬を除く)。順位相関 = 各レースの並びと着順の Spearman 相関の平均。1位の勝率・3着内率 = 並びの1位の馬が勝った・3着以内に入った割合。どれも大きいほど着順に近い。</p>
       <div class="legend"><span><i class="dot" data-draw="c0dot"></i>AI 指数の順位</span><span><i class="dot" style="background:var(--cds-chart-muted)"></i>人気順</span></div>
       <div class="ai-eval" data-draw="ai-eval" data-source="ai_eval"></div>
       <p class="cap" data-draw="ai-eval-note">—</p>
+      </div>
       <h3 style="margin:18px 0 4px">今回の出走馬の AI 指数</h3>
       <div class="ai-list" data-draw="ai-list" data-source="picks"></div>
     </div>
@@ -281,6 +284,12 @@
     const pk = dash.data('picks');
     const hasAI = pk.status === 'ok' && pk.data.some((r) => r.race_key === k && r['AI指数'] != null);
     document.querySelectorAll('#ai-index').forEach((e) => { e.hidden = !hasAI; });
+    const rc = dash.data('races'); const cur = rc.status === 'ok' ? rc.data.find((r) => r.race_key === k) : null;
+    const oldAI = !!(cur && String(cur['モデル'] || '').startsWith('古馬版'));
+    document.querySelectorAll('#ai-cap-2yo').forEach((e) => { e.hidden = oldAI; });
+    document.querySelectorAll('#ai-cap-old').forEach((e) => { e.hidden = !oldAI; });
+    const ae = dash.data('ai_eval');
+    document.querySelectorAll('#ai-eval-wrap').forEach((e) => { e.hidden = ae.status === 'ok' && !ae.data.some((r) => r.race_key === k); });
     const has = (id) => { const d = dash.data(id); return d.status !== 'ok' || d.data.some((r) => r.race_key === k); };
     document.querySelectorAll('#history-heat,#winner-pop').forEach((e) => { e.hidden = !has('history_races'); });
     document.querySelectorAll('#bt-line').forEach((e) => { e.hidden = !has('backtest'); });
@@ -470,7 +479,7 @@
     if (!x || !x['AI指数']) return;
     const d = document.createElement('div'); d.className = 'banner';
     const t = document.createElement('div');
-    t.textContent = `参考値。AIモデル部の評価では、人気順を超える情報は確認できていない。予想(印)として出したものではない。版 ${x['AI指数の版'] || ''}、学習 ${x['AI指数の学習データ'] || ''}。` + (x['AI指数の仮定'] ? `入力の仮定: ${x['AI指数の仮定']}。` : '') + (x['頭数_登録'] && x['状態'] !== '結果確定' ? `${x['頭数_登録']}頭で計算。` : '');
+    t.textContent = `参考値。${x['AI指数の評価'] || 'AIモデル部の評価では、人気順を超える情報は確認できていない。'}予想(印)として出したものではない。版 ${x['AI指数の版'] || ''}、学習 ${x['AI指数の学習データ'] || ''}。` + (x['AI指数の仮定'] ? `入力の仮定: ${x['AI指数の仮定']}。` : '') + (x['頭数_登録'] && x['状態'] !== '結果確定' ? `${x['頭数_登録']}頭で計算。` : '');
     d.appendChild(t);
     for (const r of (rows('notes') || []).filter((n) => n.race_key === key() && n['種類'] === 'AI 指数の見立て')) {
       const c = document.createElement('div'); c.style.margin = '8px 0'; c.style.whiteSpace = 'pre-wrap'; c.style.fontSize = 'var(--cds-font-size-body)'; c.textContent = r['本文'];
