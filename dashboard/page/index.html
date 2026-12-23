@@ -122,8 +122,8 @@
       <p class="cap" id="ai-cap-old" hidden>このレースのチャットが作った古馬版の AI 指数。オッズ・人気を入れずに、過去の成績・騎手などから出した指数で、50 が出走馬の平均。棒は 50 からの差。要因は、その馬の指数を押し上げた・押し下げた項目の上位3つ(単位は指数pt。因果ではない)。</p>
       <div data-draw="ai-note"></div>
       <div id="ai-eval-wrap">
-      <h3 style="margin:18px 0 4px">AI 指数の順位と人気順、どちらが着順に近かったか(2023〜2025年の評価)</h3>
-      <p class="cap">AIモデル部の評価(2歳戦、新馬を除く)。順位相関 = 各レースの並びと着順の Spearman 相関の平均。1位の勝率・3着内率 = 並びの1位の馬が勝った・3着以内に入った割合。どれも大きいほど着順に近い。</p>
+      <h3 style="margin:18px 0 4px" id="ai-eval-h">AI 指数の順位と人気順、どちらが着順に近かったか(2023〜2025年の評価)</h3>
+      <p class="cap" id="ai-eval-cap">AIモデル部の評価(2歳戦、新馬を除く)。順位相関 = 各レースの並びと着順の Spearman 相関の平均。1位の勝率・3着内率 = 並びの1位の馬が勝った・3着以内に入った割合。どれも大きいほど着順に近い。</p>
       <div class="legend"><span><i class="dot" data-draw="c0dot"></i>AI 指数の順位</span><span><i class="dot" style="background:var(--cds-chart-muted)"></i>人気順</span></div>
       <div class="ai-eval" data-draw="ai-eval" data-source="ai_eval"></div>
       <p class="cap" data-draw="ai-eval-note">—</p>
@@ -288,6 +288,8 @@
     const oldAI = !!(cur && String(cur['モデル'] || '').startsWith('古馬版'));
     document.querySelectorAll('#ai-cap-2yo').forEach((e) => { e.hidden = oldAI; });
     document.querySelectorAll('#ai-cap-old').forEach((e) => { e.hidden = !oldAI; });
+    document.querySelectorAll('#ai-eval-h').forEach((e) => { e.textContent = oldAI ? 'AI 指数(古馬版)の順位と人気順、どちらが着順に近かったか(過去の評価)' : 'AI 指数の順位と人気順、どちらが着順に近かったか(2023〜2025年の評価)'; });
+    document.querySelectorAll('#ai-eval-cap').forEach((e) => { if (!e.dataset.orig) e.dataset.orig = e.textContent; e.textContent = (cur && cur['AI評価の説明']) || e.dataset.orig; });
     const ae = dash.data('ai_eval');
     document.querySelectorAll('#ai-eval-wrap').forEach((e) => { e.hidden = ae.status === 'ok' && !ae.data.some((r) => r.race_key === k); });
     const has = (id) => { const d = dash.data(id); return d.status !== 'ok' || d.data.some((r) => r.race_key === k); };
@@ -463,6 +465,8 @@
   dash.draw('ai-eval-note', (el) => {
     const ev = (rows('ai_eval') || []).filter((r) => r.race_key === key());
     if (!ev.length) { el.textContent = ''; return; }
+    const rc0 = (rows('races') || []).find((r) => r.race_key === key());
+    if (rc0 && rc0['AI評価の注記']) { el.textContent = rc0['AI評価の注記']; return; }
     const better = ev.filter((r) => r['並び'] === 'AI 指数').filter((r) => {
       const p = ev.find((e) => e['対象'] === r['対象'] && e['並び'] === '人気順');
       return p && r['順位相関(Spearman)'] > p['順位相関(Spearman)'];

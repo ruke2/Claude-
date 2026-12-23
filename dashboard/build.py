@@ -53,6 +53,8 @@ RACES_AI_ONLY.append(
      'ai_refs': ['origin/claude/race-arima_2026-aiindex'], 'ai_dir': 'races/arima_2026/aiindex/out',
      # 古馬版(C4)は2歳版とは別のモデル: 2歳版の README の引用・評価は付けない。版・学習データは表と同じ日付の _meta.json から
      'ai_family': 'old', 'ai_model_name': '古馬版 AI 指数',
+     'ai_eval': {'rank': 'eval_old_rank.csv', 'boot': 'eval_old_boot.csv', 'cand': 'C4',
+                 'targets': ['主対象 2023〜2025', '主対象 2026(確認)', '芝 G1・G2 2000〜2500 2023〜2025', '中山芝2500 2020〜2026']},
      'ai_pattern': r'ai_index_arima2026_(\d{4})(_fixed)?\.csv', 'history_file': 'data/arima_results_2006_2025.csv',
      'comment_csv': r'comments_arima2026_(\d{4})\.csv', 'comment_md': r'overview_arima2026_(\d{4})\.md',
      'odds_csv': r'ai_odds_arima2026_(\d{4}(?:_\d{4})?)\.csv',
@@ -1009,7 +1011,7 @@ def ai_only(o, cfg, tmp):
         mj = json.loads(text(aref, f"{cfg['ai_dir']}/{meta_f}"))
         # meta の頭数(フルゲート等の想定)と、表の行数(登録馬)が違うときは、そのまま表示する
         if '頭数' in mj and int(mj['頭数']) != len(a):
-            assum.append(f"頭数: 表は{len(a)}頭(登録段階)、{meta_f} の 頭数 は {mj['頭数']}")
+            assum.append(f"頭数: 表は{len(a)}頭(登録段階)、{meta_f} の 頭数 は {mj['頭数']}" + (f"({mj['頭数_説明']})" if mj.get('頭数_説明') else ''))
     has_odds = '単勝' in a.columns and a['単勝'].notna().any()
     pop = next((c for c in ['人気', '人気_y', '人気_x'] if c in a.columns), None)
     mk = {}
@@ -1082,6 +1084,34 @@ def ai_only(o, cfg, tmp):
                       'ファイル': f"{cfg['ai_dir']}/{f}", '注記': ('仮定: ' + ' / '.join(assum)) if assum else ''})
     # AI 指数の評価(同じ版のモデル。AIモデル部の評価をそのまま使う)。古馬版は2歳版の評価を付けない
     seen = set()
+    ev = cfg.get('ai_eval')
+    if old and ev and ev['rank'] in allf:
+        rk = csv(aref, f"{cfg['ai_dir']}/{ev['rank']}"); rk.columns = [str(c).lstrip('\ufeff') for c in rk.columns]
+        for t in ev['targets']:
+            for who, lab in [(ev['cand'], 'AI 指数'), ('人気順', '人気順')]:
+                r = rk[(rk['対象'] == t) & (rk['並び'] == who)]
+                o.check(race, f'古馬版の評価 {t} {who} の行が1つ', 1, len(r))
+                r = r.iloc[0]
+                o.add('ai_eval', {'race_key': race, '並び': lab, 'model': who, '対象': t, 'レース数': int(r['レース数']),
+                                  '順位相関(Spearman)': round(float(r['Spearman']), 4), '1位の勝率%': round(float(r['1位の勝率']) * 100, 1),
+                                  '1位の3着内率%': round(float(r['1位の3着内率']) * 100, 1), '期間': t, '出典': f"{cfg['ai_dir']}/{ev['rank']}({aref} {ainfo['コミット']})"})
+        if ev['boot'] in allf:
+            bt = csv(aref, f"{cfg['ai_dir']}/{ev['boot']}"); bt.columns = [str(c).lstrip('\ufeff') for c in bt.columns]
+            g = lambda t, m, c: bt[(bt['対象'] == t) & (bt['指標'] == m) & (bt['比較'] == c)].iloc[0]
+            f4 = lambda x: f"{x:+.4f}".replace('-', '−')
+            f3 = lambda x: f"{x:+.3f}".replace('-', '−')
+            parts = []
+            for t in ['主対象 2023〜2025', '主対象 2026(確認)']:
+                r = g(t, 'Spearman', f"{ev['cand']}−人気順")
+                parts.append(f"{t}({int(r['レース数'])}R)の Spearman 差({ev['cand']}−人気順)は {f4(r['差'])} [{f4(r['95%下'])}, {f4(r['95%上'])}]")
+            below = all(g(t, 'Spearman', f"{ev['cand']}−人気順")['95%上'] < 0 for t in ['主対象 2023〜2025', '主対象 2026(確認)'])
+            c2 = g('主対象 2026(確認)', 'Spearman', f"{ev['cand']}−C2")
+            pl = g('主対象 2026(確認)', 'PL', f"{ev['cand']}−市場(オッズあり)")
+            rc['AI評価の注記'] = ('、'.join(parts) + ('で、どちらも区間が 0 より下。人気順に届かない。' if below else '。')
+                                + f"2026年の {ev['cand']}−C2 は {f4(c2['差'])} [{f4(c2['95%下'])}, {f4(c2['95%上'])}] で、{ev['cand']} が良いとは言えない。"
+                                + f"確率の当てはまり(PL、小さいほど良い)も、2026年は市場より {f3(pl['差'])} [{f3(pl['95%下'])}, {f3(pl['95%上'])}] 悪い(オッズのある {int(pl['レース数'])}R)。"
+                                + f"参考値で、正式採用はユーザー承認待ち。出典: {cfg['ai_dir']}/{ev['boot']}・{ev['rank']}({ainfo['コミット']})。")
+            rc['AI評価の説明'] = f"有馬記念チャットの評価(古馬版、対象ごと)。並びは {ev['cand']}(表示中の AI 指数)と人気順。順位相関 = 各レースの並びと着順の Spearman 相関の平均。1位の勝率・3着内率 = 並びの1位の馬が勝った・3着以内に入った割合。どれも大きいほど着順に近い。"
     for x in ([] if old else [y for y in o.t['ai_eval'] if y['model'] in (meta.get('version'), '人気順')]):
         k = (x['model'], x['対象'])
         if k in seen:
