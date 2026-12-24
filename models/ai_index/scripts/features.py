@@ -12,9 +12,9 @@ CLASS_LV = {'新馬': 0, '未勝利': 1, '1勝': 2, 'OP': 3, 'L': 3.5, '重賞':
 BABA = {'良': 0, '稍重': 1, '重': 2, '不良': 3}
 RESULT_COLS = ['着順', 'タイム', '着差', '通過', '上がり3F', '単勝払戻', '複勝払戻', '人気', '単勝オッズ', '複勝オッズ']
 K_SHRINK = 50
-# best_* の修正(統括室 12/22 の不具合共有): pandas の cummax/cummin は欠損の位置で欠損を返すため、直前の走が欠損だと
-# それ以前の値があっても欠損になる。AIX_FIX_BEST=1 のときだけ expanding().max()/min() で正しく計算する(既定は従来どおり。修正の採用はユーザー承認待ち)。
-FIX_BEST = os.environ.get('AIX_FIX_BEST') == '1'
+# best_* の修正(統括室 12/22 の不具合共有、12/24 ユーザー決定で採用): pandas の cummax/cummin は欠損の位置で欠損を返すため、直前の走が欠損だと
+# それ以前の値があっても欠損になる。既定で expanding().max()/min() を使う。AIX_FIX_BEST=0 のときだけ旧版(cummax/cummin)。
+FIX_BEST = os.environ.get('AIX_FIX_BEST', '1') != '0'
 FEATURES_PATH = os.environ.get('AIX_FEATURES', 'data/features.csv')
 
 

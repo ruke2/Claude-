@@ -365,3 +365,25 @@
 
 - 修正版−現行の Spearman(レース単位の対応ありブートストラップ 2,000回): −0.0028 [−0.0082, +0.0028]。修正版が良い割合 0.17。選ばれる候補は同じ(v2+血統)。どちらも (A) を満たさず、人気順(0.6317)より下。
 - まとめ: 修正は値の正しさの問題(データ漏れではない。どちらも前走までの情報だけ)で、評価の差は誤差の範囲。修正の採用はユーザーが決める。
+
+## 12. best_* の修正の採用(2026-12-24 ユーザー決定、統括室 cf218be)
+
+- 既定を修正版にした: features.py の FIX_BEST は既定で有効(expanding().max()/min())。AIX_FIX_BEST=0 のときだけ旧版(cummax/cummin)。data/features.csv は修正版で作り直した。
+- モデル: out/model_choice.json を修正版(11章の評価)に置き換えた。選ばれた候補は regression+v2+ped(打ち切り 227 回、2022年 Spearman 0.5685)。旧版の評価・選択(打ち切り 255 回)は out/legacy_cummax/ に残した。out/eval_*.csv・pred_test.csv・importance_*.csv は修正版。
+- 評価(芝(主)、11章と同じ): Spearman 0.6014、NDCG@3 0.5808、1位の勝率 33.9%、(A) 改善割合 0.843(不成立)、(B) 帯内 AUC 0.5649 [0.5480, 0.5814]。10章の見直し(修正版で再計算、out/eval_band_within_race.csv): レース内の順位率 0.538 [0.518, 0.557]、同じレース内のペア 0.555 [0.523, 0.586](市場 0.570)。結論は変わらない(人気順を超える情報は確認できない)。
+- データ漏れの点検(leak_check.py)は修正版ではまだ回していない(修正は過去走の集計の欠損の扱いだけで、対象日より前の走しか使わない点は同じ)。
+- daily_update.sh はデータの取得だけで特徴量を作らないので変更なし。今後の2歳戦の指数(predict_race.py)は既定で修正版になる。
+- 過去の指数の再計算(元のファイルは書き換えない。修正版は AIX_TAG=_fixbest で別名、学習データの終わりは元と同じ AIX_TRAIN_MAX でそろえた):
+  - 阪神JF 期限版: out/ai_index_hjf2026_deadline_regression_v2_ped_fixbest.csv(入力 data/entries_hjf2026_deadline.json = 元の期限版の入力、学習 〜2026-12-06)。元は out/ai_index_hjf2026_regression_v2_ped.csv。
+  - 阪神JF 当日馬体重版(訂正): out/ai_index_hjf2026_1213_regression_v2_ped_fixbest.csv。入力 data/entries_hjf2026_1213.json は、阪神JF チャットの umaban_1213.csv に 4頭の訂正(weight_mismatch_umaban_1213.csv)を当てた data/hjf2026_umaban_1213_corrected.csv から update_entries.py で作った(馬場は良)。元の入力は阪神JF チャットの一時スクリプトで作られリポジトリに無く、同じ入力を旧版で回した値(out/fixbest/ai_index_hjf2026_1213_regression_v2_ped_legacy_sameinput.csv)は、元の訂正版(races/hanshinjf_2026/out/ai_index_hjf2026_1213_fixed.csv)と指数で最大 1.37 違う(主にフェリチタ −1.37: R.キング騎手の騎手ID の扱い。ほか ジーティーマイカ +0.40 など馬体重の増減)。修正の影響は、この同じ入力の旧版との比較で見る。
+  - 朝日杯FS 期限版・当日馬体重版: out/ai_index_asahifs2026_1220_bwlast_regression_v2_ped_fixbest.csv・out/ai_index_asahifs2026_1220_regression_v2_ped_fixbest.csv(入力は朝日杯 AI指数担当の entries_asahifs2026_before_1220_bwlast.json・entries_asahifs2026.json の複製、学習 〜2026-12-13)。同じ入力を旧版で回すと元の値と18頭すべて差 0(out/fixbest/ai_index_asahifs2026_1220_regression_v2_ped_legacy_reproduce.csv)で、入力・手順の再現を確認した。
+- 旧版 → 修正版(out/fixbest/recalc_summary.csv、馬ごとは recalc_compare.csv):
+
+| レース | 順位の相関 | 順位が変わった頭数 | 最大の順位差 | 指数の差の最大 | 上位3頭 旧 | 上位3頭 修正版 |
+|---|---|---|---|---|---|---|
+| 阪神JF 期限版 | 0.977 | 8 | 3 | 1.64 | プルヴィナル・ジーティーマイカ・リサナウト | プルヴィナル・ジーティーマイカ・ルークウォーム |
+| 阪神JF 当日馬体重版(訂正) | 0.965 | 10 | 3 | 1.61 | プルヴィナル・ジーティーマイカ・リサナウト | プルヴィナル・ジーティーマイカ・シルバーウィル |
+| 朝日杯FS 期限版 | 0.93 | 16 | 4 | 3.65 | トウシンマジック・レッチュベルク・ブルージェイ | レッチュベルク・ブルージェイ・サトノハクマイ |
+| 朝日杯FS 当日馬体重版 | 0.953 | 16 | 3 | 3.33 | トウシンマジック・ブルージェイ・レッチュベルク | ブルージェイ・レッチュベルク・サトノハクマイ |
+| 阪神JF 当日馬体重版(同じ入力で旧版と比較) | 0.963 | 12 | 3 | 1.57 | プルヴィナル・ジーティーマイカ・リサナウト | プルヴィナル・ジーティーマイカ・シルバーウィル |
+- 学習行は元と同じ(阪神JF 59,506行、朝日杯 59,842行)。a=3.289、σ=0.354(修正版、2024年まで学習→2025年で推定)。
