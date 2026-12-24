@@ -237,3 +237,4 @@
 - 9.5 の記録の手順(2026-12-13 追記): AIモデル部が data/runs_2yo.csv に 2026-12-13〜12-28 の結果・確定オッズを入れた後、`bash scripts/run_cycle.sh setup` で取り直し、`python3 -I scripts/eval_new.py --ai work/ai_index --from 2026-12-13 --to 2026-12-28` を実行する。出力 out/new/eval_new.json に、AI(今のモデル)の順位と確率の指標、人気順の順位の指標、オッズのあるレースでの市場の確率の指標を並べる。スクリプトの動作は 2026-11-29〜12-06 の36レースで確かめた(その出力は判断に使わず消した)。
 
 - 検証部の監査(2026-12-13、AUDIT_validation_9.md): 重大なし。事前登録の順序・実装・数値・データ漏れの点検を通った。中3件(勝率の較正の注記、E-014 の表現、芝だけの値)は上で反映した。
+- 9.5 の変更(2026-12-24、統括室経由のユーザー決定、12/13 以降のレースの成績を見る前に記入): AIモデル部の best_* 修正版(AIX_FIX_BEST=1、AIモデル部 README 11章、コミット c123bcd)を正式版として評価する。修正前の版の数値は参考として並べる。特徴量(data/features_fixbest.csv)と学習回数(out/fixbest/model_choice.json の regression+v2+ped、227回。修正前は 255回)は AIモデル部の出力をそのまま使う。手順: `python3 -I scripts/eval_new.py --ai work/ai_index --version fixbest`(正式版)と `--version current`(参考)。出力は out/new/fixbest/・out/new/current/。2つの版のレースごとの差も並べて出す。
