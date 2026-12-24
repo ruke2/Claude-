@@ -53,8 +53,11 @@ RACES_AI_ONLY.append(
      # 古馬版(C4)は2歳版とは別のモデル: 2歳版の README の引用・評価は付けない。版・学習データは表と同じ日付の _meta.json から
      'ai_family': 'old', 'ai_model_name': '古馬版 AI 指数',
      # ユーザー決定(2026-12-24): C4 を条件付きで正式採用。当日版(この日付以降の版)から正式版として表示する
-     'decision': {'refs': ['origin/claude/hq', 'origin/claude/race-arima_2026'], 'path': 'races/arima_2026/README.md',
-                  'pats': [r'^- 古馬版 C4\(', r'^- 12/27 の最終表示は'], 'formal_from': '1227'},
+     # 各行: (参照の候補, 行の形, 見出し)。統括室の記録と、レース別チャットの記録(条件=検証部の意見)
+     'decision': {'path': 'races/arima_2026/README.md', 'formal_from': '1227',
+                  'pats': [(['origin/claude/hq'], r'^- 古馬版 C4\(', 'adopt'),
+                           (['origin/claude/race-arima_2026'], r'^- 2026-12-24 18:4x JST ユーザー決定', '採用の条件(検証部の意見、レース別チャットの記録)'),
+                           (['origin/claude/hq'], r'^- 12/27 の最終表示は', '最終表示の時刻')]},
      'ai_eval': {'rank': 'eval_old_rank.csv', 'boot': 'eval_old_boot.csv', 'cand': 'C4',
                  'targets': ['主対象 2023〜2025', '主対象 2026(確認)', '芝 G1・G2 2000〜2500 2023〜2025', '中山芝2500 2020〜2026']},
      'ai_pattern': r'ai_index_arima2026_(\d{4}w?)(_fixed)?\.csv', 'history_file': 'data/arima_results_2006_2025.csv',
@@ -1082,16 +1085,16 @@ def ai_only(o, cfg, tmp):
         rc['モデルの扱い'] = ('条件付きで正式採用(2026-12-24 ユーザー決定)。人気順の並びには届かない' if dec else
                           '参考値(人気順の並びに届かない。正式採用はユーザー承認待ち)')
         if dec:
-            rc['AI指数の位置づけ'] = '正式版(条件付き採用)' if formal else '参考値(当日版から正式版)'
-            dinfo = pick_ref(dec['refs'], dec['path'].rsplit('/', 1)[0])
-            for pat in dec['pats']:
+            rc['AI指数の位置づけ'] = '正式版(条件付き採用、人気順に届かない)' if formal else '参考値(当日版から正式版)'
+            for drefs, pat, lab in dec['pats']:
+                dinfo = pick_ref(drefs, dec['path'].rsplit('/', 1)[0])
                 q = quote_lines(dinfo['参照'], dec['path'], pat, children=False)
                 o.check(race, f'ユーザー決定(12/24)の原文が見つかる: {pat}', 1, len(q))
                 for x in q[-1:]:
                     o.add('notes', {'race_key': race, '種類': 'AI 指数の訂正', '出典': f"{x['出典']}({dinfo['参照']} {dinfo['コミット']})",
-                                    '本文': ('ユーザー決定(2026-12-24): ' + ('この版は当日版で、C4 を正式版(条件付き採用)として表示している。' if formal else
+                                    '本文': ('ユーザー決定(2026-12-24): ' + ('この版は当日版で、C4 を正式版(条件付き採用)として表示している。人気順・市場には届かない。' if formal else
                                              'C4 は条件付きで正式採用された。この版は当日版より前のため、表示は参考値のまま。当日版から正式版として表示する。')
-                                             if pat == dec['pats'][0] else 'ユーザー決定(2026-12-24): 最終表示の時刻') + '\n' + x['本文']})
+                                             if lab == 'adopt' else f'ユーザー決定(2026-12-24): {lab}') + '\n' + x['本文']})
         if mj.get('馬番確定') is False:
             rc['暫定'] = True
         rc['AI指数の評価'] = ('このレースのチャットが作った古馬版の AI 指数で、2歳版(AIモデル部)とは別のモデル。'
