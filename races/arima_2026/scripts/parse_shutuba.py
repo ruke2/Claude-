@@ -21,8 +21,10 @@ for tr in re.findall(r'<tr>(.*?)</tr>', tb, re.S):
     num = txt(re.sub(r'<span class="horse_icon.*?</span>', '', num_td, flags=re.S))
     icons = re.findall(r'alt="([^"]*)"', num_td)
     hz = re.search(r'<div class="name">(.*?)</div>', tr, re.S).group(1)
-    name = txt(hz)
-    href = re.search(r'href="([^"]+)"', hz).group(1)
+    hicons = re.findall(r'alt="([^"]*)"', hz)  # 馬名欄の記号(カクガイ=外国馬 など、有馬記念 2026 で追加)
+    name = txt(re.sub(r'<span class="horse_icon">.*?</span>', '', hz, flags=re.S))
+    hm = re.search(r'href="([^"]+)"', hz)
+    href = hm.group(1) if hm else ''  # 外国馬は JRA の馬ページへのリンクが無い
     trainer = txt(re.search(r'<p class="trainer">(.*?)</p>', tr, re.S).group(1))
     sire = txt(re.search(r'<li class="sire">(.*?)</li>', tr, re.S).group(1)).replace('父：', '').strip()
     mare_li = re.search(r'<li class="mare">(.*?)</li>', tr, re.S).group(1)
@@ -35,8 +37,8 @@ for tr in re.findall(r'<tr>(.*?)</tr>', tb, re.S):
     note = []
     if not waku or not num:
         note.append('枠順未確定(枠・馬番が空欄)')
-    if icons:
-        note.append('記号:' + '/'.join(icons))
+    if icons or hicons:
+        note.append('記号:' + '/'.join(icons + hicons))
     for k in ['取消', '除外', '中止']:
         if k in txt(tr)[:200]:
             note.append(k)
