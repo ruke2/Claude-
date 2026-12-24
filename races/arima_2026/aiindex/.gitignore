@@ -14,3 +14,5 @@ out/models_old/*
 out/pred_old_eval.csv
 !out/run2/pred_old_eval.csv.gz
 out/run2/pred_old_eval.csv
+data/features_r3.pkl
+data/race_*.log
