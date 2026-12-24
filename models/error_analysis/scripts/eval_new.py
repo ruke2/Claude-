@@ -10,14 +10,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser(); ap.add_argument('--ai', required=True)
 ap.add_argument('--from', dest='d0', default='2026-12-13'); ap.add_argument('--to', dest='d1', default='2026-12-28')
 ap.add_argument('--version', default='fixbest', choices=['fixbest', 'current'],
-                help='fixbest = 正式版(AIX_FIX_BEST=1、data/features_fixbest.csv、out/fixbest/model_choice.json)、current = 修正前の版(参考)')
+                help='fixbest = 正式版(features.py の既定、data/features.csv、out/model_choice.json)、current = 修正前の版(参考、AIX_FIX_BEST=0 で作る data/features_legacy.csv、out/legacy_cummax/model_choice.json)')
 a = ap.parse_args(); AI = os.path.abspath(a.ai) + '/'; OUT = os.path.join(HERE, f'../out/new/{a.version}/'); os.makedirs(OUT, exist_ok=True)
 # 統括室 12/24(ユーザー決定): best_* 修正版を正式版にする。特徴量と学習回数は AIモデル部の出力をそのまま使う
-FEATS_FILE = 'data/features_fixbest.csv' if a.version == 'fixbest' else 'data/features.csv'
-CHOICE = AI + ('out/fixbest/model_choice.json' if a.version == 'fixbest' else 'out/model_choice.json')
+# AIモデル部 a18fcbf 以降: features.py は既定で修正版、AIX_FIX_BEST=0 のときだけ旧版
+FEATS_FILE = 'data/features.csv' if a.version == 'fixbest' else 'data/features_legacy.csv'
+CHOICE = AI + ('out/model_choice.json' if a.version == 'fixbest' else 'out/legacy_cummax/model_choice.json')
 os.environ['AIX_FEATURES'] = FEATS_FILE
 if not os.path.exists(AI + FEATS_FILE):
-    raise SystemExit(f'{FEATS_FILE} が無い(fixbest は AIX_FIX_BEST=1 python3 -I scripts/features.py で作る。出力先は AIモデル部の README 11章)')
+    raise SystemExit(f'{FEATS_FILE} が無い(fixbest は python3 -I scripts/features.py、current は AIX_FIX_BEST=0 AIX_FEATURES=data/features_legacy.csv python3 -I scripts/features.py で作る)')
 ch = json.load(open(CHOICE)); ver = ch['chosen']; ROUNDS = int(ch[ver]['best_iter'])
 assert ver == 'regression+v2+ped', ver
 sys.argv = [sys.argv[0], '--ai', AI]
