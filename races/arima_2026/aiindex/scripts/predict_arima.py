@@ -38,7 +38,11 @@ for h in E['出走馬']:
                  '馬番': h['馬番'], '馬名': h['馬名'], 'horse_id': h['horse_id'], '性齢': h['性齢'], '斤量': h['斤量'], '騎手': h['騎手'],
                  '騎手ID': h['騎手ID'], '調教師': h['調教師'], '調教師ID': h['調教師ID'], '馬体重': h['馬体重'], '増減': h['増減'],
                  '条件_年齢': E['条件_年齢'], 'ラップ': '', 'タイム': '', '通過': '', '上がり3F': ''})
-f = build_old(pd.concat([runs, pd.DataFrame(rows)], ignore_index=True), load_ped())
+ped = load_ped()
+fped = [{'horse_id': h['horse_id'], '父': h.get('父'), '母父': h.get('母父')} for h in E['出走馬'] if h.get('外国馬')]
+if fped:  # 外国馬の父・母父は出馬表の値(JRA 出馬表ページ)
+    ped = pd.concat([ped, pd.DataFrame(fped)], ignore_index=True)
+f = build_old(pd.concat([runs, pd.DataFrame(rows)], ignore_index=True), ped)
 f['place'] = f['place'].astype('category')
 tgt = f[f['race_key'] == key].copy()
 if not E['馬番確定']:
@@ -98,9 +102,15 @@ out = tgt[['馬番', '馬名', 'horse_id', 'AI指数', 'AI順位', 'AI勝率', '
 if not E['馬番確定']:  # 監査 N-3: 枠順確定前の番号は登録順の仮番号で、本当の馬番ではない
     out.insert(1, '仮番号(登録順)', out['馬番'])
     out['馬番'] = pd.NA
+stage_reg = '登録段階' in str(E['入力'])
 out['馬場_仮定'] = E['馬場']
 out['注記'] = (f'古馬版AI指数 {cand}(学習は2026-12-20まで)。参考値: 検証期間の主対象で人気順の並びに届かない。正式採用はユーザー承認待ち。'
-             + ('' if E['馬番確定'] else f'登録段階({len(out)}頭、勝率は登録全頭で合計1)。特徴量の頭数は出走可能頭数の{E["頭数"]}を入れた。出走馬内の z・順位・先行馬の数は登録{len(out)}頭で計算した。'))
+             + (f'出走{len(out)}頭(枠順確定)。' if E['馬番確定'] else
+                (f'登録段階({len(out)}頭、勝率は登録全頭で合計1)。特徴量の頭数は出走可能頭数の{E["頭数"]}を入れた。出走馬内の z・順位・先行馬の数は登録{len(out)}頭で計算した。'
+                 if stage_reg else f'出馬表段階・枠順未確定({len(out)}頭、馬番は未定で位置は中央0.5)。特徴量の頭数・出走馬内の z・順位・先行馬の数は出走{len(out)}頭で計算した。')))
+fr = [h['馬名'] for h in E['出走馬'] if h.get('外国馬')]
+out['評価'] = out['馬名'].map(lambda n: '戦績データ無し(外国馬、K-12)。数値は参考にならない。騎手の成績(jk_rate)は JRA での過去の騎乗から計算した値' if n in fr else '')
+out['注記'] = out['注記'] + (f'勝率・3着内率は{len(out)}頭(外国馬 {"・".join(fr)} を含む)で合計1・3。外国馬は JRA の戦績が無く、特徴量のほとんどが欠損で評価できない。' if fr else '')
 assert abs(out['AI勝率'].sum() - 1) < 1e-9 and abs(out['AI3着内率'].sum() - min(3, len(out))) < 1e-6
 out.to_csv(R + f'out/ai_index_arima2026_{tag}.csv', index=False, encoding='utf-8-sig')
 pd.DataFrame(ct, columns=feats, index=tgt['馬名'].values).to_csv(R + f'out/shap_arima2026_{tag}.csv', encoding='utf-8-sig')
@@ -123,7 +133,7 @@ ok = G['AI指数'].between(0.01, 99.99)
 assert (G.loc[ok, '合計'] - (G.loc[ok, 'AI指数'] - 50)).abs().max() < 1e-6
 G.sort_values('AI順位').round(2).to_csv(R + f'out/factors_arima2026_{tag}.csv', index=False, encoding='utf-8-sig')
 pd.DataFrame([{'要素': f2g[c], '特徴量': c, '日本語名': jname(c)} for c in feats]).to_csv(R + f'out/factor_map_{cand}.csv', index=False, encoding='utf-8-sig')
-json.dump({'tag': tag, 'cand': cand, **T, 'entries': E['入力'], '馬番確定': E['馬番確定'], '頭数': E['頭数'], '頭数_説明': ('特徴量の頭数(n)の値。' + ('出走頭数' if E['馬番確定'] else f'登録{len(out)}頭だが、出走可能頭数(フルゲート)の{E["頭数"]}を入れた。出走馬内の z・順位・先行馬の数は登録{len(out)}頭で計算')), '馬場': E['馬場']},
+json.dump({'tag': tag, 'cand': cand, **T, 'entries': E['入力'], '馬番確定': E['馬番確定'], '頭数': E['頭数'], '外国馬': fr, '勝率の合計の扱い': f'{len(out)}頭で勝率合計1・3着内率合計3' + (f'(外国馬 {"・".join(fr)} を含む。戦績データ無しで数値は参考にならない)' if fr else ''), '頭数_説明': ('特徴量の頭数(n)の値。' + (f'出走頭数{len(out)}。出走馬内の z・順位・先行馬の数も出走{len(out)}頭で計算' if not stage_reg else f'登録{len(out)}頭だが、出走可能頭数(フルゲート)の{E["頭数"]}を入れた。出走馬内の z・順位・先行馬の数は登録{len(out)}頭で計算')), '馬場': E['馬場']},
           open(R + f'out/ai_index_arima2026_{tag}_meta.json', 'w'), ensure_ascii=False, indent=1)
 pd.set_option('display.width', 250)
 print(out.drop(columns=['horse_id', 's']).round(3).to_string(index=False))

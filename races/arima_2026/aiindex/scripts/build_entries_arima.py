@@ -26,7 +26,8 @@ if src:
     err = []
     if sh['馬名'].duplicated().any():
         err.append('馬名の重複 ' + str(sh.loc[sh['馬名'].duplicated(), '馬名'].tolist()))
-    extra = set(sh['馬名']) - set(reg['馬名'].map(norm))
+    foreign = set(sh.loc[sh.get('所属', pd.Series('', index=sh.index)).str.contains('本会外'), '馬名'])  # 外国馬(JRA の戦績が無い、K-12)
+    extra = set(sh['馬名']) - set(reg['馬名'].map(norm)) - foreign
     if extra:
         err.append('登録馬に無い馬 ' + str(sorted(extra)))
     if '馬番' in sh and (sh['馬番'] != '').any():
@@ -36,6 +37,12 @@ if src:
     if err:
         print('照合NG(何も書かない):', *err, sep='\n'); sys.exit(1)
     print('照合OK', len(sh), '頭(登録', len(reg), '頭)。出走しない登録馬:', sorted(set(reg['馬名'].map(norm)) - set(sh['馬名'])))
+if sh is not None:  # 外国馬は登録馬の表に無いので、出馬表の値で行を足す(horse_id は F:馬名 の仮ID)
+    add = [{'馬名': r['馬名'], 'horse_id': 'F:' + r['馬名'], '負担重量': r['斤量'], '_foreign': True}
+           for _, r in sh.iterrows() if r['馬名'] in foreign]
+    reg = pd.concat([reg, pd.DataFrame(add)], ignore_index=True)
+    if add:
+        print('外国馬(戦績データ無し):', [a['馬名'] for a in add])
 hs = []
 nhead = len(sh) if sh is not None else 16
 for i, x in reg.iterrows():
@@ -61,6 +68,11 @@ for i, x in reg.iterrows():
         h['馬体重'] = int(m.group(1)); h['増減'] = int(g('増減') or (m.group(2) or 0)); h['馬体重_由来'] = '当日発表'
     else:
         h['馬体重'] = float(lr['馬体重']) if lr is not None and str(lr['馬体重']) not in ('', 'nan') else None; h['増減'] = 0; h['馬体重_由来'] = '前走の値(仮定、増減0)'
+    if g('性齢'):
+        h['性齢'] = g('性齢')
+    if x.get('_foreign') == True:
+        h.update({'外国馬': True, '調教師': g('所属'), '調教師ID': 'N:' + norm(g('所属')), '父': g('父') or None, '母父': g('母父') or None,
+                  '馬体重_由来': '不明(外国馬、前走データ無し)'})
     hs.append(h)
 fixed = all(h['馬番_由来'] == '出馬表' for h in hs)
 E = {'日付': '2026-12-27', 'race_key': '06202605081120261227', '場': '中山', 'R': 11, 'レース名': '有馬記念', 'クラス': 'G1',
