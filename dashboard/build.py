@@ -40,7 +40,7 @@ RACES = [
 RACES_AI_ONLY = [
     {'key': 'asahifs_2026', 'dir': 'races/asahifs_2026', 'refs': ['origin/claude/race-asahifs_2026', 'origin/claude/hq'],
      'ai_refs': ['origin/claude/race-asahifs_2026-aiindex'], 'ai_dir': 'races/asahifs_2026/aiindex/out',
-     'ai_pattern': r'ai_index_asahifs2026_(\d{4})(_fixed)?\.csv', 'history_file': 'data/afs_results_2006_2025.csv',
+     'ai_pattern': r'ai_index_asahifs2026_(\d{4}w?)(_fixed)?\.csv', 'history_file': 'data/afs_results_2006_2025.csv',
      # 短評(馬名・短評の CSV)と全体の見立て(Markdown)。AI 指数と同じ日付のものを使う。ファイル名は朝日杯FS チャットと調整中
      'comment_csv': r'comments_asahifs2026_(\d{4})\.csv', 'comment_md': r'overview_asahifs2026_(\d{4})\.md',
      'odds_csv': r'ai_odds_asahifs2026_(\d{4}(?:_\d{4})?)\.csv',  # いずれもレースのフォルダの out/(最新の日付を使う)
@@ -55,7 +55,7 @@ RACES_AI_ONLY.append(
      'ai_family': 'old', 'ai_model_name': '古馬版 AI 指数',
      'ai_eval': {'rank': 'eval_old_rank.csv', 'boot': 'eval_old_boot.csv', 'cand': 'C4',
                  'targets': ['主対象 2023〜2025', '主対象 2026(確認)', '芝 G1・G2 2000〜2500 2023〜2025', '中山芝2500 2020〜2026']},
-     'ai_pattern': r'ai_index_arima2026_(\d{4})(_fixed)?\.csv', 'history_file': 'data/arima_results_2006_2025.csv',
+     'ai_pattern': r'ai_index_arima2026_(\d{4}w?)(_fixed)?\.csv', 'history_file': 'data/arima_results_2006_2025.csv',
      'comment_csv': r'comments_arima2026_(\d{4})\.csv', 'comment_md': r'overview_arima2026_(\d{4})\.md',
      'odds_csv': r'ai_odds_arima2026_(\d{4}(?:_\d{4})?)\.csv',
      'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断')]})
@@ -1039,7 +1039,7 @@ def ai_only(o, cfg, tmp):
     if fo:
         od = csv(ref, f'{d}/out/{fo}')
         o.check(race, f'{fo} の馬名が AI 指数の出走馬と一致', sorted(pk), sorted(od['馬名']))
-        if re.fullmatch(cfg['odds_csv'], fo).group(1)[:4] == day:  # 同じ日付の版どうしだけ値を照合する(当日のオッズ表の AI 列は前の版の値のことがある)
+        if re.fullmatch(cfg['odds_csv'], fo).group(1)[:4] == day[:4]:  # 同じ日付の版どうしだけ値を照合する(当日のオッズ表の AI 列は前の版の値のことがある)
             o.check(race, f'{fo} の AI 指数が AI 指数のファイルと一致(小数1桁)', True,
                     all(round(float(h['AI指数']), 1) == pk[h['馬名']]['AI指数'] for _, h in od.iterrows() if h['馬名'] in pk))
         o2 = od.dropna(subset=['単勝']); _, mp3 = market(o2['単勝'].values); mk = dict(zip(o2['馬名'], mp3))
