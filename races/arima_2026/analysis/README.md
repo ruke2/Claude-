@@ -77,6 +77,13 @@ python3 -I scripts/compare.py --index input/ai_index_final.csv --result input/re
 - 動作確認(2026-12-22): 阪神JF 2026 の入力(origin/claude/race-hanshinjf_2026 の out/ai_index_hjf2026_1213.csv、models/error_analysis/out/result_阪神JF2026.csv)で、元の post_race.py と post_race_arima.py の出力CSV が一致し、表示の値も LEDGER の値(Spearman AI 0.6450 / 人気 0.3849、上位3頭の3着内 2 / 2、AI PL 6.734・3着内LL 6.160)と同じだった。単勝オッズ列を足した結果CSVでも、市場の PL 5.039・3着内LL 4.544 が元と一致した(オッズは動作確認用の仮の値)。
 - LEDGER の扱い(レース別チャットの決定 2026-12-22): 古馬版の外れは models/error_analysis/LEDGER.md に 古馬版 の別の節を作って記録する(台帳の型の根拠は2歳戦なので混ぜない)。追記案は out/ledger_row_有馬記念2026.txt。
 
+### 3.2b 戦績データの無い馬(外国馬ゴリアット)の扱い(2026-12-24 決定、結果を見る前)
+- AI指数担当の 1224 版(17813f5、out/ai_index_arima2026_1224.csv、16頭)で、ゴリアットは horse_id が F:ゴリアット、評価 列に 数値は参考にならない とある(JRA の戦績データが無い)。
+- 主の結果は、除かない全頭(AI が実際に出した勝率・3着内率のまま)で出す。参考として、ゴリアットを除いた値を並べる: `python3 -I scripts/exclude_horse.py --umaban <ゴリアットの馬番> --index input/ai_index_final.csv --result input/result.csv --odds input/odds_display.csv --outdir input/excl/`。AI勝率は残りで合計1に正規化、AI3着内率は Harville で計算し直す。着順は元のまま(詰めない)。人気だけの勝率は compare.py が残りの単勝オッズで正規化する。
+- 外れの判定では、ゴリアットは過去走が無いので台帳の馬の型(E-xxx)にほぼ当てはまらない(post_race の nrun = 0)。外れになっても型の検討には使わず、戦績データが無い馬 と書く。
+- 1224 版は枠順の前で馬番が空なので、prep_index.py は止まる(想定どおり)。レース後に使うのは当日の版(馬番あり)。
+- 1224 版の jk_rate: あり(fadf362 以降)。
+
 ### 3.3 指標の定義(結果に必ず書く、J-33)
 - Spearman: AI は s と −着順、人気は −人気 と −着順(同率は平均順位)。
 - 上位3頭・上位8頭の3着内数、上位3着 PL 負対数尤度、3着内LL(合計と頭数平均)、ペース(前半3F − 後半3F)は朝日杯FS の分析担当 README 4章と同じ。
