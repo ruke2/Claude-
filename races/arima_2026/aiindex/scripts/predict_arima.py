@@ -6,7 +6,7 @@ python3 -I scripts/predict_arima.py <タグ> [候補名]
 - 出力: out/ai_index_arima2026_<タグ>.csv、out/shap_arima2026_<タグ>.csv、out/factors_arima2026_<タグ>.csv、out/ai_index_arima2026_<タグ>_meta.json
 - 検算: AI勝率の合計1、AI3着内率の合計3、SHAP の合計 = s − 出走馬内平均、要素の合計 = AI指数 − 50。
 """
-import os, sys, json
+import os, re, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import pandas as pd
@@ -104,7 +104,10 @@ if not E['馬番確定']:  # 監査 N-3: 枠順確定前の番号は登録順の
     out['馬番'] = pd.NA
 stage_reg = '登録段階' in str(E['入力'])
 out['馬場_仮定'] = E['馬場']
-out['注記'] = (f'古馬版AI指数 {cand}(学習は2026-12-20まで)。参考値: 検証期間の主対象で人気順の並びに届かない。正式採用はユーザー承認待ち。'
+adopted = re.match(r'\d{4}', tag) is not None and tag[:4] >= '1225' or tag.startswith('test')  # ユーザー決定 12/24(claude/hq cf218be): 1227 版以降は条件付きで正式採用
+head = (f'古馬版AI指数 {cand}(学習は2026-12-20まで)。条件付きで正式採用(ユーザー決定 12/24)・人気順に届かない。条件: 2026年では C2 に対する改善を確認できなかった。人気順・市場には届かない。C4 と C5 は区別できない。'
+        if adopted else f'古馬版AI指数 {cand}(学習は2026-12-20まで)。参考値: 検証期間の主対象で人気順の並びに届かない。正式採用はユーザー承認待ち。')
+out['注記'] = (head
              + (f'出走{len(out)}頭(枠順確定)。' if E['馬番確定'] else
                 (f'登録段階({len(out)}頭、勝率は登録全頭で合計1)。特徴量の頭数は出走可能頭数の{E["頭数"]}を入れた。出走馬内の z・順位・先行馬の数は登録{len(out)}頭で計算した。'
                  if stage_reg else f'出馬表段階・枠順未確定({len(out)}頭、馬番は未定で位置は中央0.5)。特徴量の頭数・出走馬内の z・順位・先行馬の数は出走{len(out)}頭で計算した。')))
@@ -133,7 +136,7 @@ ok = G['AI指数'].between(0.01, 99.99)
 assert (G.loc[ok, '合計'] - (G.loc[ok, 'AI指数'] - 50)).abs().max() < 1e-6
 G.sort_values('AI順位').round(2).to_csv(R + f'out/factors_arima2026_{tag}.csv', index=False, encoding='utf-8-sig')
 pd.DataFrame([{'要素': f2g[c], '特徴量': c, '日本語名': jname(c)} for c in feats]).to_csv(R + f'out/factor_map_{cand}.csv', index=False, encoding='utf-8-sig')
-json.dump({'tag': tag, 'cand': cand, **T, 'entries': E['入力'], '馬番確定': E['馬番確定'], '頭数': E['頭数'], '外国馬': fr, '勝率の合計の扱い': f'{len(out)}頭で勝率合計1・3着内率合計3' + (f'(外国馬 {"・".join(fr)} を含む。戦績データ無しで数値は参考にならない)' if fr else ''), '頭数_説明': ('特徴量の頭数(n)の値。' + (f'出走頭数{len(out)}。出走馬内の z・順位・先行馬の数も出走{len(out)}頭で計算' if not stage_reg else f'登録{len(out)}頭だが、出走可能頭数(フルゲート)の{E["頭数"]}を入れた。出走馬内の z・順位・先行馬の数は登録{len(out)}頭で計算')), '馬場': E['馬場']},
+json.dump({'tag': tag, 'cand': cand, '採用': ('条件付きで正式採用(ユーザー決定 12/24、claude/hq cf218be)' if adopted else '参考値(承認前)'), **T, 'entries': E['入力'], '馬番確定': E['馬番確定'], '頭数': E['頭数'], '外国馬': fr, '勝率の合計の扱い': f'{len(out)}頭で勝率合計1・3着内率合計3' + (f'(外国馬 {"・".join(fr)} を含む。戦績データ無しで数値は参考にならない)' if fr else ''), '頭数_説明': ('特徴量の頭数(n)の値。' + (f'出走頭数{len(out)}。出走馬内の z・順位・先行馬の数も出走{len(out)}頭で計算' if not stage_reg else f'登録{len(out)}頭だが、出走可能頭数(フルゲート)の{E["頭数"]}を入れた。出走馬内の z・順位・先行馬の数は登録{len(out)}頭で計算')), '馬場': E['馬場']},
           open(R + f'out/ai_index_arima2026_{tag}_meta.json', 'w'), ensure_ascii=False, indent=1)
 pd.set_option('display.width', 250)
 print(out.drop(columns=['horse_id', 's']).round(3).to_string(index=False))

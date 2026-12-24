@@ -65,14 +65,15 @@ for i, x in reg.iterrows():
         h['騎手'] = lr['騎手'] if lr is not None else ''; h['騎手ID'] = str(lr['騎手ID']) if lr is not None else ''; h['騎手_由来'] = '前走の騎手(仮定)'
     if g('馬体重'):
         m = re.match(r'(\d+)\s*\(?([+-]?\d+)?', g('馬体重'))
-        h['馬体重'] = int(m.group(1)); h['増減'] = int(g('増減') or (m.group(2) or 0)); h['馬体重_由来'] = '当日発表'
+        zz = str(g('増減') or (m.group(2) or '')).replace('±', '').strip()  # 前計不・初出走・空欄は欠損(過去走の読み取りと同じ)
+        h['馬体重'] = int(m.group(1)); h['増減'] = int(zz) if re.fullmatch(r'[+-]?\d+', zz) else None; h['馬体重_由来'] = '当日発表'
     else:
         h['馬体重'] = float(lr['馬体重']) if lr is not None and str(lr['馬体重']) not in ('', 'nan') else None; h['増減'] = 0; h['馬体重_由来'] = '前走の値(仮定、増減0)'
     if g('性齢'):
         h['性齢'] = g('性齢')
     if x.get('_foreign') == True:
         h.update({'外国馬': True, '調教師': g('所属'), '調教師ID': 'N:' + norm(g('所属')), '父': g('父') or None, '母父': g('母父') or None,
-                  '馬体重_由来': '不明(外国馬、前走データ無し)'})
+                  **({} if g('馬体重') else {'馬体重_由来': '不明(外国馬、前走データ無し)'})})
     hs.append(h)
 fixed = all(h['馬番_由来'] == '出馬表' for h in hs)
 E = {'日付': '2026-12-27', 'race_key': '06202605081120261227', '場': '中山', 'R': 11, 'レース名': '有馬記念', 'クラス': 'G1',
