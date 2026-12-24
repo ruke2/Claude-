@@ -105,9 +105,12 @@ if __name__ == '__main__':
         for y in range(2018, 2027):
             x, w = rows_w(f, c)
             m_tr = x['season'].between(2017, y - 1).values
-            tg = f[f['season'] == y]
+            tg = f[f['season'] == y].copy()
+            if 'x_cur_speed_cls' in FEATS[c]:  # README 9.4 案(b): 当日と同じ条件にするため、予測では欠損にする(学習では値を使う)
+                tg['x_cur_speed_cls'] = np.nan
             ss = [fit(x[m_tr], None if w is None else w[m_tr], FEATS[c], sd, rounds=rounds[c], extra=R5_PARAMS if c == 'R5' else None)[0].predict(tg[FEATS[c]]) for sd in SEEDS]
             parts.append(pd.DataFrame({'race_key': tg['race_key'].values, 'horse_id': tg['horse_id'].values, 'season': y, 'cand': c,
+                                       'fin': tg['fin'].values, '主対象': tg['tgt'].values, '有馬記念': tg['arima'].values,
                                        's': np.mean(ss, axis=0), **{f's_seed{sd}': s for sd, s in zip(SEEDS, ss)}}))
             print('pred', c, y, round(time.time() - t0), 's', flush=True)
         P = pd.concat([P] + parts, ignore_index=True)

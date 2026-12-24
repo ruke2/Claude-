@@ -85,7 +85,9 @@ else:
     v = hist[(hist['season'] == 2025) & hist['class'].isin(UPPER) & hist['dist'].between(1800, 3000) & (hist['n'] >= 8)]
     if RACE:  # README 7.2: 温度は 2025年の、有馬記念と同じ条件の対象レースで推定
         v = f[(f['season'] == 2025) & (f['turf_s'] == '芝') & (f['n'] >= 8) & ((f['class'].isin(['G1', 'G2']) & f['dist'].between(2200, 2600))
-              | ((f['place'].astype(str) == '中山') & (f['dist'] >= 2200) & f['class'].isin(UPR)))]
+              | ((f['place'].astype(str) == '中山') & (f['dist'] >= 2200) & f['class'].isin(UPR)))].copy()
+        if 'x_cur_speed_cls' in feats:  # README 9.4 案(b)
+            v['x_cur_speed_cls'] = np.nan
     s_v = np.mean([model('le2024', hist[hist['season'] <= 2024], sd).predict(v[feats]) for sd in SEEDS], axis=0)
     a = fit_temperature(s_v, v['race_key'].values, v['fin'].values)
     sig = float((pd.Series(s_v) - pd.Series(s_v).groupby(v['race_key'].values).transform('mean')).std())
