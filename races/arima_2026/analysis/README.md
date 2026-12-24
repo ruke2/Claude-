@@ -75,7 +75,7 @@ python3 -I scripts/compare.py --index input/ai_index_final.csv --result input/re
 ```
 - --ai は ledger_rules 以外では使わない(--runs を渡すとき)。work/ai_index は `bash models/error_analysis/scripts/run_cycle.sh setup` で作る(2026-12-22 実行済み、約2分。work/ はコミットしない)。
 - 動作確認(2026-12-22): 阪神JF 2026 の入力(origin/claude/race-hanshinjf_2026 の out/ai_index_hjf2026_1213.csv、models/error_analysis/out/result_阪神JF2026.csv)で、元の post_race.py と post_race_arima.py の出力CSV が一致し、表示の値も LEDGER の値(Spearman AI 0.6450 / 人気 0.3849、上位3頭の3着内 2 / 2、AI PL 6.734・3着内LL 6.160)と同じだった。単勝オッズ列を足した結果CSVでも、市場の PL 5.039・3着内LL 4.544 が元と一致した(オッズは動作確認用の仮の値)。
-- LEDGER の扱い(レース別チャットの決定 2026-12-22): 古馬版の外れは models/error_analysis/LEDGER.md に 古馬版 の別の節を作って記録する(台帳の型の根拠は2歳戦なので混ぜない)。追記案は out/ledger_row_有馬記念2026.txt。
+- LEDGER の扱い(レース別チャットの決定 2026-12-22): 古馬版の外れは models/error_analysis/LEDGER.md に 古馬版 の別の節を作って記録する(台帳の型の根拠は2歳戦なので混ぜない)。追記案は out/ledger_row_有馬記念2026.txt。 節の見出しに、古馬版 C4 は条件付きで正式採用(ユーザー決定 2026-12-24、1227 版から正式版)と書き添える。
 
 ### 3.2b 戦績データの無い馬(外国馬ゴリアット)の扱い(2026-12-24 決定、結果を見る前)
 - AI指数担当の 1224 版(17813f5、out/ai_index_arima2026_1224.csv、16頭)で、ゴリアットは horse_id が F:ゴリアット、評価 列に 数値は参考にならない とある(JRA の戦績データが無い)。
