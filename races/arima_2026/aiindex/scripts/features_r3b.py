@@ -16,6 +16,31 @@ SMALL_ALL = {'中山', '福島', '小倉', '札幌', '函館'}
 PREV_CAT = {'x_prev_tenno_aki': '天皇賞(秋)', 'x_prev_kikka': '菊花賞', 'x_prev_jc': 'ジャパンカップ', 'x_prev_eliza': 'エリザベス女王杯'}
 
 
+def speed_table(rr):
+    """レースごとの馬場差 dv と区分。cls_past: その日・同じ場の自分以外の芝のレース(2つ以上)の dv の平均の区分。
+    cls_cur: その日・同じ場の、自分より前のレース番号の芝のレース(2つ以上)の dv の平均の区分(自分と後のレースは使わない)。"""
+    rr = rr.copy()
+    rr['dv'] = (rr['wintime'] - rr['base']) / rr['距離'] * 1000
+    gg = rr.dropna(subset=['dv']).groupby(['日付', '場'])['dv']
+    rr['s'] = gg.transform('sum'); rr['c'] = gg.transform('count')
+    has = rr['dv'].notna()
+    rr['dvx'] = np.where(has, (rr['s'] - rr['dv'].fillna(0)) / (rr['c'] - 1).replace(0, np.nan), rr['s'] / rr['c'])
+    rr.loc[np.where(has, rr['c'] - 1, rr['c']) < 2, 'dvx'] = np.nan
+    # 今回のレースの区分: その日・同じ場の、今回より前のレース番号の芝のレース(2つ以上)だけ
+    pre = []
+    for (_, _), x in rr.sort_values('R').groupby(['日付', '場']):
+        v = x['dv'].values; rn = x['R'].values
+        for i in range(len(x)):
+            m = (rn < rn[i]) & ~np.isnan(v)
+            pre.append(np.nanmean(v[m]) if m.sum() >= 2 else np.nan)
+    rr = rr.sort_values(['日付', '場', 'R'])
+    rr['dvpre'] = pre
+    cls = lambda v: np.select([v <= DV_FAST, v >= DV_SLOW, ~np.isnan(v)], [0, 2, 1], np.nan)
+    rr['cls_past'] = cls(rr['dvx'].astype(float).values)
+    rr['cls_cur'] = cls(rr['dvpre'].astype(float).values)
+    return rr
+
+
 def r3b_feats(d, ped=None):
     d = d.sort_values(['horse_id', 'date', 'race_key']).reset_index(drop=True)
     if ped is not None:
@@ -97,25 +122,7 @@ def r3b_feats(d, ped=None):
             rs[i] = c
     out['x_runs_since_rest'] = rs
     # 時計の速さ別: 馬場差(勝ち時計 − 基準)/距離×1000。過去走は、その日・同じ場の自分以外の芝のレース(2つ以上)の平均で区分する
-    rr = d[turf].drop_duplicates('race_key')[['race_key', '日付', '場', 'R', '距離', 'base', 'wintime']].copy()
-    rr['dv'] = (rr['wintime'] - rr['base']) / rr['距離'] * 1000
-    gg = rr.dropna(subset=['dv']).groupby(['日付', '場'])['dv']
-    rr['s'] = gg.transform('sum'); rr['c'] = gg.transform('count')
-    has = rr['dv'].notna()
-    rr['dvx'] = np.where(has, (rr['s'] - rr['dv'].fillna(0)) / (rr['c'] - 1).replace(0, np.nan), rr['s'] / rr['c'])
-    rr.loc[np.where(has, rr['c'] - 1, rr['c']) < 2, 'dvx'] = np.nan
-    # 今回のレースの区分: その日・同じ場の、今回より前のレース番号の芝のレース(2つ以上)だけ
-    pre = []
-    for (_, _), x in rr.sort_values('R').groupby(['日付', '場']):
-        v = x['dv'].values; rn = x['R'].values
-        for i in range(len(x)):
-            m = (rn < rn[i]) & ~np.isnan(v)
-            pre.append(np.nanmean(v[m]) if m.sum() >= 2 else np.nan)
-    rr = rr.sort_values(['日付', '場', 'R'])
-    rr['dvpre'] = pre
-    cls = lambda v: np.select([v <= DV_FAST, v >= DV_SLOW, ~np.isnan(v)], [0, 2, 1], np.nan)
-    rr['cls_past'] = cls(rr['dvx'].astype(float).values)
-    rr['cls_cur'] = cls(rr['dvpre'].astype(float).values)
+    rr = speed_table(d[turf].drop_duplicates('race_key')[['race_key', '日付', '場', 'R', '距離', 'base', 'wintime']])
     cp = d['race_key'].map(rr.set_index('race_key')['cls_past'])
     out['x_cur_speed_cls'] = d['race_key'].map(rr.set_index('race_key')['cls_cur']).values
     fast, slow = turf & (cp == 0), turf & (cp == 2)
