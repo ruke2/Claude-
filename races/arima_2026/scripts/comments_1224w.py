@@ -39,7 +39,7 @@ for r in sorted(ai, key=lambda r: int(r['馬番'])):
     rows.append(dict(枠=u['枠'], 馬番=u['馬番'], 馬名=r['馬名'], 騎手=u['騎手'], 斤量=u['斤量'],
                      AI順位=r['AI順位'], AI指数=f"{float(r['AI指数']):.1f}", 短評=C[r['馬名']],
                      根拠='JRA 公式レース結果(aiindex/out/facts_arima2026_runs.csv・summary)、要因 factors/shap_1224w(aiindex 036cd75)'))
-out = R + 'out/comments_arima2026_1224w.csv'
+out = R + 'out/comments_arima2026_1224w_detail.csv'
 with open(out, 'w', newline='', encoding='utf-8-sig') as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
 for r in rows:
