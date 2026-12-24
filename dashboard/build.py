@@ -42,7 +42,7 @@ RACES_AI_ONLY = [
      'ai_refs': ['origin/claude/race-asahifs_2026-aiindex'], 'ai_dir': 'races/asahifs_2026/aiindex/out',
      'ai_pattern': r'ai_index_asahifs2026_(\d{4}w?)(_fixed)?\.csv', 'history_file': 'data/afs_results_2006_2025.csv',
      # 短評(馬名・短評の CSV)と全体の見立て(Markdown)。AI 指数と同じ日付のものを使う。ファイル名は朝日杯FS チャットと調整中
-     'comment_csv': r'comments_asahifs2026_(\d{4})\.csv', 'comment_md': r'overview_asahifs2026_(\d{4})\.md',
+     'comment_csv': r'comments_asahifs2026_(\d{4}w?)\.csv', 'comment_md': r'overview_asahifs2026_(\d{4}w?)\.md',
      'odds_csv': r'ai_odds_asahifs2026_(\d{4}(?:_\d{4})?)\.csv',  # いずれもレースのフォルダの out/(最新の日付を使う)
      'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- \d{4}-\d\d-\d\d \d\d:\d[\dx] JST AI指数担当', 'AI 指数の状況')],
      'analysis_refs': ['origin/claude/race-asahifs_2026-analysis'], 'analysis_dir': 'races/asahifs_2026/analysis/out', 'analysis_md': r'post_.*\.md'},
@@ -61,7 +61,7 @@ RACES_AI_ONLY.append(
      'ai_eval': {'rank': 'eval_old_rank.csv', 'boot': 'eval_old_boot.csv', 'cand': 'C4',
                  'targets': ['主対象 2023〜2025', '主対象 2026(確認)', '芝 G1・G2 2000〜2500 2023〜2025', '中山芝2500 2020〜2026']},
      'ai_pattern': r'ai_index_arima2026_(\d{4}w?)(_fixed)?\.csv', 'history_file': 'data/arima_results_2006_2025.csv',
-     'comment_csv': r'comments_arima2026_(\d{4})\.csv', 'comment_md': r'overview_arima2026_(\d{4})\.md',
+     'comment_csv': r'comments_arima2026_(\d{4}w?)\.csv', 'comment_md': r'overview_arima2026_(\d{4}w?)\.md',
      'odds_csv': r'ai_odds_arima2026_(\d{4}(?:_\d{4})?)\.csv',
      'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断')]})
 AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', 'origin/claude/hq', 'HEAD'],
@@ -1065,6 +1065,9 @@ def ai_only(o, cfg, tmp):
     if fc:
         cm = csv(ref, f'{d}/out/{fc}')
         o.check(race, f'短評 {fc} の馬名が AI 指数の出走馬と一致', sorted(pk), sorted(cm['馬名']))
+        if 'AI順位' in cm.columns:  # 短評が前提にした AI 順位が、表示中の AI 指数と同じか
+            o.check(race, f'短評 {fc} の AI順位が表示中の AI 指数と一致', [], [h['馬名'] for _, h in cm.iterrows()
+                    if h['馬名'] in pk and pd.notna(h['AI順位']) and int(h['AI順位']) != pk[h['馬名']].get('AI順位')])
         for _, h in cm.iterrows():
             if h['馬名'] in pk and pd.notna(h['短評']):
                 pk[h['馬名']]['短評'] = str(h['短評'])
