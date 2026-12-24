@@ -30,8 +30,9 @@ def load_runs():
     dt = {'race_key': str, 'horse_id': str, '騎手ID': str, '調教師ID': str}
     a = pd.read_csv(R + 'data/runs_2yo.csv', dtype=dt, low_memory=False)
     ps = [a]
-    if os.path.exists(R + 'data/runs_old.csv'):
-        b = pd.read_csv(R + 'data/runs_old.csv', dtype=dt, low_memory=False)
+    src = R + 'data/runs_old.csv' if os.path.exists(R + 'data/runs_old.csv') else R + 'data/runs_old.csv.gz'  # gz はコミット済みの控え(容器の入れ替え対策)
+    if os.path.exists(src):
+        b = pd.read_csv(src, dtype=dt, low_memory=False)
         b = b[~b['race_key'].isin(set(a['race_key']))]
         ps.append(b)
     d = pd.concat(ps, ignore_index=True)

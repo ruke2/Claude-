@@ -30,6 +30,7 @@ jname = lambda c: JN.get(c, c)
 
 runs = load_runs()
 runs = runs[runs['日付'] < E['日付']]
+assert (runs['日付'] >= '2026-11-01').sum() > 1000 and (runs['芝ダ'] == '芝').sum() > 100000, '古馬の戦績(runs_old)が読めていない'
 key = E['race_key']
 rows = []
 for h in E['出走馬']:
