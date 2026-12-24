@@ -20,7 +20,7 @@ _R3B = R + 'data/features_r3b.pkl'
 FEATS_R3B = feat_names(pd.read_pickle(_R3B).columns) if os.path.exists(_R3B) else []
 FEATS = {'C4': FSET['C4'], 'R1': FSET['C4'], 'R2': FSET['C4'], 'R3': FSET['C4'] + FEATS_R3, 'R4': FSET['C4'] + FEATS_R3,
          'R1b': FSET['C4'], 'R5': FSET['C4']}
-FEATS['R3b'] = FEATS['R4b'] = FSET['C4'] + FEATS_R3 + FEATS_R3B + ['u_tr_east_share', 'u_transport']  # README 9.1・9.2
+FEATS['R3b'] = FEATS['R4b'] = FSET['C4'] + FEATS_R3 + [c for c in FEATS_R3B if c != 'x_cur_speed_cls'] + ['u_tr_east_share', 'u_transport']  # README 9.1・9.2、9.5 で x_cur_speed_cls を外す
 R5_PARAMS = dict(num_leaves=7, min_data_in_leaf=20, learning_rate=0.05)
 R5_ROUNDS = 200
 C4_ROUNDS = 386  # 3回目(out/model_choice_old.json)
