@@ -62,6 +62,7 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 - 2026-12-23: 有馬記念の AI 指数を訂正版(ai_index_arima2026_1223_fixed.csv、d55da5b、数値は同じ)に差し替え、meta の 頭数_説明 を仮定欄に表示。古馬版の評価の図(out/eval_old_rank.csv の C4 と人気順、4対象)と、差と区間の注記(out/eval_old_boot.csv: C4−人気順は 2023〜2025・2026 とも区間が 0 より下、2026年の C4−C2、PL の市場との差)を追加。数値はどちらも CSV から作る。検算 84件すべて一致。
 - 2026-12-24: 有馬記念の AI 指数を出馬表段階の 1224 版(16頭、枠順未確定、ai_index_arima2026_1224.csv、claude/race-arima_2026-aiindex 17813f5)に更新。騎手を出馬表 umaban_1224.csv(claude/race-arima_2026 ea81861)と照合して16頭一致。表の 評価 列(外国馬 ゴリアットの行: 戦績データ無しで数値は参考にならない)を各馬の行に表示。仮番号(登録順)の列は使わない。検算 85件すべて一致。
 - 2026-12-24 夜: 有馬記念の AI 指数を枠順確定版(ai_index_arima2026_1224w.csv、claude/race-arima_2026-aiindex 036cd75)に更新。ファイル名の日付の後ろの w(枠順確定)を読めるよう ai_pattern を (\d{4}w?) に広げ、出馬表は同じ名前の umaban_1224w.csv と照合(騎手・馬番とも16頭一致)。検算 86件すべて一致。
+- 2026-12-24 夜: ユーザー決定(12/24、統括室の記録 claude/hq cf218be)を反映。(1) 阪神JF・朝日杯FS: best_* 修正は採用済み、表示中の AI 指数は修正前(旧版)の数値、という注記に改め、決定の原文(models/ai_index/README.md)を引用。(2) 有馬記念: 古馬版 C4 の条件付き正式採用と、12/27 の最終表示 14:30 の原文(races/arima_2026/README.md)を引用。当日版(1227 以降の版)から見出しを 正式版(条件付き採用) に切り替える(RACES_AI_ONLY の decision.formal_from)。(3) 不具合の修正: 統括室の参照が README だけ新しいと、データの無い参照が選ばれて有馬記念の歴代が消えていた。レースの参照は data/ の更新で選ぶようにし(pick_race_ref)、歴代ファイルがあることを検算に加えた。検算 93件すべて一致。
 ## 掲載予定のレース
 - 朝日杯FS 2026(レース別チャット session_01MC3bAJtjJiY2gVadPBcQem、2026-12-14 連絡)。読み元:
   - AI 指数: races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex、CSV 名は追って連絡)

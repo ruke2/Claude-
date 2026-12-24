@@ -44,8 +44,7 @@ RACES_AI_ONLY = [
      # 短評(馬名・短評の CSV)と全体の見立て(Markdown)。AI 指数と同じ日付のものを使う。ファイル名は朝日杯FS チャットと調整中
      'comment_csv': r'comments_asahifs2026_(\d{4})\.csv', 'comment_md': r'overview_asahifs2026_(\d{4})\.md',
      'odds_csv': r'ai_odds_asahifs2026_(\d{4}(?:_\d{4})?)\.csv',  # いずれもレースのフォルダの out/(最新の日付を使う)
-     'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- \d{4}-\d\d-\d\d \d\d:\d[\dx] JST AI指数担当', 'AI 指数の状況'),
-                (r'^- 2歳版 AI 指数の features\.py に不具合', 'AI 指数の訂正')],
+     'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断'), (r'^- \d{4}-\d\d-\d\d \d\d:\d[\dx] JST AI指数担当', 'AI 指数の状況')],
      'analysis_refs': ['origin/claude/race-asahifs_2026-analysis'], 'analysis_dir': 'races/asahifs_2026/analysis/out', 'analysis_md': r'post_.*\.md'},
 ]
 RACES_AI_ONLY.append(
@@ -53,6 +52,9 @@ RACES_AI_ONLY.append(
      'ai_refs': ['origin/claude/race-arima_2026-aiindex'], 'ai_dir': 'races/arima_2026/aiindex/out',
      # 古馬版(C4)は2歳版とは別のモデル: 2歳版の README の引用・評価は付けない。版・学習データは表と同じ日付の _meta.json から
      'ai_family': 'old', 'ai_model_name': '古馬版 AI 指数',
+     # ユーザー決定(2026-12-24): C4 を条件付きで正式採用。当日版(この日付以降の版)から正式版として表示する
+     'decision': {'refs': ['origin/claude/hq', 'origin/claude/race-arima_2026'], 'path': 'races/arima_2026/README.md',
+                  'pats': [r'^- 古馬版 C4\(', r'^- 12/27 の最終表示は'], 'formal_from': '1227'},
      'ai_eval': {'rank': 'eval_old_rank.csv', 'boot': 'eval_old_boot.csv', 'cand': 'C4',
                  'targets': ['主対象 2023〜2025', '主対象 2026(確認)', '芝 G1・G2 2000〜2500 2023〜2025', '中山芝2500 2020〜2026']},
      'ai_pattern': r'ai_index_arima2026_(\d{4}w?)(_fixed)?\.csv', 'history_file': 'data/arima_results_2006_2025.csv',
@@ -68,8 +70,10 @@ AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', '
             'quotes': [r'^- 評価\(7章\)では人気順を超える情報は確認できていない', r'^- 結論: 血統と騎手ID の補正を入れても', r'^- 要因は SHAP 値'],
             # 他のレースの記録にある注記を、統括室の指示で載せるもの(レース, 参照の候補, ファイル, 行の形, 前置き)
             'shared_notes': [('hanshinjf_2026', ['origin/claude/race-hanshinjf_2026', 'origin/claude/hq'], 'races/hanshinjf_2026/README.md',
-                              r'^- 注記\(2026-12-22、統括室経由\): ここの AI 指数',
-                              '阪神JF の AI 指数は、2歳版 AI 指数の features.py の不具合(best_* 系11個の欠損の扱い)を含む値である。修正はユーザーの承認待ち(影響の数値は下の 影響 の段落)。')]}
+                              r'^- 注記\(2026-12-22、統括室経由\): ここの AI 指数', '阪神JF の AI 指数(表示中の値)は、修正前の2歳版 features.py で作った旧版の数値で、best_* 系11個の欠損の扱いの不具合を含む。修正は 2026-12-24 にユーザーが採用した(決定の原文と影響の数値は 影響 の段落)。以下は阪神JFの記録の原文(採用前の記述)。'),
+                             ('asahifs_2026', ['origin/claude/race-asahifs_2026', 'origin/claude/hq'], 'races/asahifs_2026/README.md',
+                              r'^- 2歳版 AI 指数の features\.py に不具合', '朝日杯FS の AI 指数(表示中の値)は、修正前の2歳版 features.py で作った旧版の数値で、best_* 系11個の欠損の扱いの不具合を含む。修正は 2026-12-24 にユーザーが採用した(決定の原文と影響の数値は 影響 の段落)。以下は朝日杯FSの記録の原文(採用前の記述)。')]}
+
 
 
 # ---------------------------------------------------------------- git
@@ -102,6 +106,15 @@ def pick_ref(refs, path):
     sha = git('rev-parse', r).strip()
     last = git('log', '-1', '--format=%H %cI', r, '--', path).split()
     return {'参照': r, 'コミット': sha[:12], 'フォルダの最終更新コミット': last[0][:12], 'フォルダの最終更新日時': last[1]}
+
+
+def pick_race_ref(refs, d):
+    """レースのフォルダの参照。データ(出馬表・結果・歴代)を持つのはレース別チャットで、統括室の参照が README だけ新しいことがあるので、
+    data/ があればその更新で選ぶ(無ければフォルダ全体の更新で選ぶ)。"""
+    try:
+        return pick_ref(refs, d + '/data')
+    except SystemExit:
+        return pick_ref(refs, d)
 
 
 def exists(ref, path):
@@ -285,7 +298,7 @@ def hist_race_rows(race, runners, meta_by_year):
 # ---------------------------------------------------------------- ジャパンカップ
 def jc(o, cfg, tmp):
     race, d = cfg['key'], cfg['dir']
-    info = pick_ref(cfg['refs'], d); ref = info['参照']
+    info = pick_race_ref(cfg['refs'], d); ref = info['参照']
     o.add('sources', {'race_key': race, '種類': 'レースのフォルダ', '参照': ref, 'コミット': info['コミット'],
                       'ファイル': d + '/', '注記': f"フォルダの最終更新 {info['フォルダの最終更新コミット']}({info['フォルダの最終更新日時']})"})
     readme = f'{d}/README.md'
@@ -437,7 +450,7 @@ def backtest_rows(race, r, p3m, p3p, plm, plp, model, method, note):
 # ---------------------------------------------------------------- races/<名>(チャンピオンズC の形)
 def races_adapter(o, cfg, tmp):
     race, d = cfg['key'], cfg['dir']
-    info = pick_ref(cfg['refs'], d); ref = info['参照']
+    info = pick_race_ref(cfg['refs'], d); ref = info['参照']
     o.add('sources', {'race_key': race, '種類': 'レースのフォルダ', '参照': ref, 'コミット': info['コミット'],
                       'ファイル': d + '/', '注記': f"フォルダの最終更新 {info['フォルダの最終更新コミット']}({info['フォルダの最終更新日時']})"})
     readme = f'{d}/README.md'
@@ -559,7 +572,7 @@ def races_adapter(o, cfg, tmp):
 # ---------------------------------------------------------------- 阪神JF
 def hanshinjf(o, cfg, tmp):
     race, d = cfg['key'], cfg['dir']
-    info = pick_ref(cfg['refs'], d); ref = info['参照']
+    info = pick_race_ref(cfg['refs'], d); ref = info['参照']
     o.add('sources', {'race_key': race, '種類': 'レースのフォルダ', '参照': ref, 'コミット': info['コミット'],
                       'ファイル': d + '/', '注記': f"フォルダの最終更新 {info['フォルダの最終更新コミット']}({info['フォルダの最終更新日時']})"})
     readme = f'{d}/README.md'
@@ -688,15 +701,6 @@ def ai_index(o):
         for pat in AI_INDEX['quotes']:
             q = quote_lines(ref, d + '/README.md', pat, children=False)
             o.add('notes', [{'race_key': race, '種類': 'AI 指数の扱い', **x} for x in q[-1:]])
-        for (sr, srefs, spath, spat, pre) in AI_INDEX.get('shared_notes', []):
-            if sr != race:
-                continue
-            sinfo = pick_ref(srefs, spath.rsplit('/', 1)[0])
-            q = quote_lines(sinfo['参照'], spath, spat, children=False)
-            o.check(race, '共有の注記(features.py の不具合)の原文が見つかる', 1, len(q))
-            for x in q[-1:]:
-                o.add('notes', {'race_key': race, '種類': 'AI 指数の訂正', '出典': f"{x['出典']}({sinfo['参照']} {sinfo['コミット']})",
-                                '本文': pre + '\n' + x['本文']})
         rc = next(x for x in o.t['races'] if x['race_key'] == race)
         if not f:
             rc['AI指数'] = None
@@ -816,7 +820,7 @@ def code_meta():
 def ai_only(o, cfg, tmp):
     """歴代の結果・検証の無いレース(朝日杯FS など): 出走表は AI 指数の参考表示から作り、結果があれば足す。"""
     race, d = cfg['key'], cfg['dir']
-    info = pick_ref(cfg['refs'], d); ref = info['参照']
+    info = pick_race_ref(cfg['refs'], d); ref = info['参照']
     o.add('sources', {'race_key': race, '種類': 'レースのフォルダ', '参照': ref, 'コミット': info['コミット'],
                       'ファイル': d + '/', '注記': f"フォルダの最終更新 {info['フォルダの最終更新コミット']}({info['フォルダの最終更新日時']})"})
     conf = json.loads(text(ref, f'{d}/config.json'))
@@ -839,6 +843,8 @@ def ai_only(o, cfg, tmp):
         # 歴代の結果(あれば。阪神JF の hjf_results と同じ列)
         files = ls(ref, f'{d}/data')
         hf = cfg.get('history_file')
+        if hf:
+            o.check(race, f'歴代の結果ファイル {hf} が参照 {ref} にある', True, hf.split('/')[-1] in files)
         if hf and hf.split('/')[-1] in files:
             hist = csv(ref, f'{d}/{hf}')
             hist = hist[pd.to_numeric(hist['着順'], errors='coerce').notna()]
@@ -1070,11 +1076,26 @@ def ai_only(o, cfg, tmp):
         mf = f.replace('.csv', '_meta.json')
         mj = json.loads(text(aref, f"{cfg['ai_dir']}/{mf}")) if mf in allf else {}
         meta = {'version': f"{cfg['ai_model_name']} {mj.get('cand', '')}".strip(), 'train_rows': mj.get('train_rows'), 'train_max_date': mj.get('train_max_date', '')}
-        rc['モデル'] = f"{meta['version']}(参考値)"
-        rc['モデルの扱い'] = '参考値(人気順の並びに届かない。正式採用はユーザー承認待ち)'
+        dec = cfg.get('decision')
+        formal = bool(dec) and day[:4] >= dec['formal_from']
+        rc['モデル'] = f"{meta['version']}({'正式版、条件付き採用' if formal else '参考値'})"
+        rc['モデルの扱い'] = ('条件付きで正式採用(2026-12-24 ユーザー決定)。人気順の並びには届かない' if dec else
+                          '参考値(人気順の並びに届かない。正式採用はユーザー承認待ち)')
+        if dec:
+            rc['AI指数の位置づけ'] = '正式版(条件付き採用)' if formal else '参考値(当日版から正式版)'
+            dinfo = pick_ref(dec['refs'], dec['path'].rsplit('/', 1)[0])
+            for pat in dec['pats']:
+                q = quote_lines(dinfo['参照'], dec['path'], pat, children=False)
+                o.check(race, f'ユーザー決定(12/24)の原文が見つかる: {pat}', 1, len(q))
+                for x in q[-1:]:
+                    o.add('notes', {'race_key': race, '種類': 'AI 指数の訂正', '出典': f"{x['出典']}({dinfo['参照']} {dinfo['コミット']})",
+                                    '本文': ('ユーザー決定(2026-12-24): ' + ('この版は当日版で、C4 を正式版(条件付き採用)として表示している。' if formal else
+                                             'C4 は条件付きで正式採用された。この版は当日版より前のため、表示は参考値のまま。当日版から正式版として表示する。')
+                                             if pat == dec['pats'][0] else 'ユーザー決定(2026-12-24): 最終表示の時刻') + '\n' + x['本文']})
         if mj.get('馬番確定') is False:
             rc['暫定'] = True
-        rc['AI指数の評価'] = 'このレースのチャットが作った古馬版の AI 指数で、2歳版(AIモデル部)とは別のモデル。評価の結論は下の原文のとおり。'
+        rc['AI指数の評価'] = ('このレースのチャットが作った古馬版の AI 指数で、2歳版(AIモデル部)とは別のモデル。'
+                            + ('2026-12-24 に条件付きで正式採用(ユーザー決定)。' if dec else '') + '人気順の並びに届かない点は評価の図と下の原文のとおり。')
     else:
         meta_files = [x for x in allf if x.endswith('_regression_v2_ped_meta.json') and 'nojk' not in x]
         meta = json.loads(text(aref, f"{cfg['ai_dir']}/{meta_files[0]}")) if meta_files else {}
@@ -1111,7 +1132,8 @@ def ai_only(o, cfg, tmp):
             rc['AI評価の注記'] = ('、'.join(parts) + ('で、どちらも区間が 0 より下。人気順に届かない。' if below else '。')
                                 + f"2026年の {ev['cand']}−C2 は {f4(c2['差'])} [{f4(c2['95%下'])}, {f4(c2['95%上'])}] で、{ev['cand']} が良いとは言えない。"
                                 + f"確率の当てはまり(PL、小さいほど良い)も、2026年は市場より {f3(pl['差'])} [{f3(pl['95%下'])}, {f3(pl['95%上'])}] 悪い(オッズのある {int(pl['レース数'])}R)。"
-                                + f"参考値で、正式採用はユーザー承認待ち。出典: {cfg['ai_dir']}/{ev['boot']}・{ev['rank']}({ainfo['コミット']})。")
+                                + ('C4 は 2026-12-24 に条件付きで正式採用(ユーザー決定)されたが、この評価の結果は変わらない。' if cfg.get('decision') else '参考値で、正式採用はユーザー承認待ち。')
+                                + f"出典: {cfg['ai_dir']}/{ev['boot']}・{ev['rank']}({ainfo['コミット']})。")
             rc['AI評価の説明'] = f"有馬記念チャットの評価(古馬版、対象ごと)。並びは {ev['cand']}(表示中の AI 指数)と人気順。順位相関 = 各レースの並びと着順の Spearman 相関の平均。1位の勝率・3着内率 = 並びの1位の馬が勝った・3着以内に入った割合。どれも大きいほど着順に近い。"
     for x in ([] if old else [y for y in o.t['ai_eval'] if y['model'] in (meta.get('version'), '人気順')]):
         k = (x['model'], x['対象'])
@@ -1125,7 +1147,20 @@ def ai_only(o, cfg, tmp):
 
 
 FIXBEST = {'races': ['hanshinjf_2026', 'asahifs_2026'], 'refs': ['origin/claude/model-ai-index'], 'dir': 'models/ai_index',
-           'readme_pat': r'^## 11\. best_\* 系の特徴量の不具合'}
+           'readme_pat': r'^## 11\. best_\* 系の特徴量の不具合',
+           # ユーザー決定(2026-12-24、統括室の記録): 修正の採用
+           'decision_refs': ['origin/claude/hq'], 'decision_pat': r'^- 2歳版 features\.py の best_\* 修正'}
+
+
+def shared_notes(o):
+    """他のレースの記録にある注記を、統括室の指示で載せる(前置き + 原文)。"""
+    for (race, srefs, spath, spat, pre) in AI_INDEX.get('shared_notes', []):
+        sinfo = pick_ref(srefs, spath.rsplit('/', 1)[0])
+        q = quote_lines(sinfo['参照'], spath, spat, children=False)
+        o.check(race, '共有の注記(features.py の不具合)の原文が見つかる', 1, len(q))
+        for x in q[-1:]:
+            o.add('notes', {'race_key': race, '種類': 'AI 指数の訂正', '出典': f"{x['出典']}({sinfo['参照']} {sinfo['コミット']})",
+                            '本文': pre + '\n' + x['本文']})
 
 
 def fixbest_notes(o):
@@ -1149,13 +1184,20 @@ def fixbest_notes(o):
     in_ci = sd['95%下'] < 0 < sd['95%上']
     body = (f"影響(AIモデル部、修正版との比較): 値が変わった行は 新馬以外 {n(fd['新馬以外の行'])}行中 {n(fd['新馬以外の変わった行'])}行、"
             f"2023〜2025年の評価期間は {n(fd['評価期間のレース'])}レース中 {n(fd['評価期間の変わったレース'])}レース。"
-            f"評価(2023〜2025年 芝 {n(sd['レース数'])}R)の Spearman は 現行 {sp['現行']:.4f} / 修正版 {sp['修正版']:.4f}、"
-            f"差 {diff} [{lo}, {hi}]({'0 をまたぎ、誤差の範囲' if in_ci else '0 をまたがない'})。修正の採用はユーザーの判断待ち。")
+            f"評価(2023〜2025年 芝 {n(sd['レース数'])}R)の Spearman は 修正前 {sp["現行"]:.4f} / 修正後 {sp["修正版"]:.4f}、"
+            f"差 {diff} [{lo}, {hi}]({'0 をまたぎ、誤差の範囲' if in_ci else '0 をまたがない'})。")
+    dinfo = pick_ref(FIXBEST['decision_refs'], FIXBEST['dir'])
+    dq = quote_lines(dinfo['参照'], FIXBEST['dir'] + '/README.md', FIXBEST['decision_pat'], children=False)
+    for race in FIXBEST['races']:
+        o.check(race, 'best_* 修正の採用の決定の原文が見つかる', 1, len(dq))
+    if dq:
+        body += '\n' + dq[-1]['本文']
     for race in FIXBEST['races']:
         o.add('notes', {'race_key': race, '種類': 'AI 指数の訂正', '本文': body,
-                        '出典': f"{d}/feature_diff_summary.csv・spearman_diff.csv・compare.csv、{FIXBEST['dir']}/README.md:{sec}({ref} {info['コミット']})"})
+                        '出典': f"{d}/feature_diff_summary.csv・spearman_diff.csv・compare.csv、{FIXBEST['dir']}/README.md:{sec}({ref} {info['コミット']})"
+                                + (f"。決定: {dq[-1]['出典']}({dinfo['参照']} {dinfo['コミット']})" if dq else '')})
         o.add('sources', {'race_key': race, '種類': 'AI 指数の不具合の影響(AIモデル部)', '参照': ref, 'コミット': info['コミット'],
-                          'ファイル': d + '/', '注記': '修正版の採用はユーザー判断待ち。表示中の AI 指数は従来のコードの値'})
+                          'ファイル': d + '/', '注記': '修正は 2026-12-24 に採用(ユーザー決定)。表示中の AI 指数は修正前(旧版)の値'})
 
 
 def main():
@@ -1171,6 +1213,7 @@ def main():
         for cfg in RACES_AI_ONLY:
             ai_only(o, cfg, tmp)
         fixbest_notes(o)
+        shared_notes(o)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
