@@ -371,7 +371,7 @@
 - 既定を修正版にした: features.py の FIX_BEST は既定で有効(expanding().max()/min())。AIX_FIX_BEST=0 のときだけ旧版(cummax/cummin)。data/features.csv は修正版で作り直した。
 - モデル: out/model_choice.json を修正版(11章の評価)に置き換えた。選ばれた候補は regression+v2+ped(打ち切り 227 回、2022年 Spearman 0.5685)。旧版の評価・選択(打ち切り 255 回)は out/legacy_cummax/ に残した。out/eval_*.csv・pred_test.csv・importance_*.csv は修正版。
 - 評価(芝(主)、11章と同じ): Spearman 0.6014、NDCG@3 0.5808、1位の勝率 33.9%、(A) 改善割合 0.843(不成立)、(B) 帯内 AUC 0.5649 [0.5480, 0.5814]。10章の見直し(修正版で再計算、out/eval_band_within_race.csv): レース内の順位率 0.538 [0.518, 0.557]、同じレース内のペア 0.555 [0.523, 0.586](市場 0.570)。結論は変わらない(人気順を超える情報は確認できない)。
-- データ漏れの点検(leak_check.py)は修正版ではまだ回していない(修正は過去走の集計の欠損の扱いだけで、対象日より前の走しか使わない点は同じ)。
+- データ漏れの点検(leak_check.py、修正版、2026-12-24 完了): 2023〜2025年の200レース(4.3 と同じ抽出、シード0)・2,413頭・93特徴量で、対象日以降を消して作り直した特徴量と元の特徴量の不一致 0 → 通る(out/leak_check.csv。旧版の点検結果は out/legacy_cummax/leak_check.csv)。
 - daily_update.sh はデータの取得だけで特徴量を作らないので変更なし。今後の2歳戦の指数(predict_race.py)は既定で修正版になる。
 - 過去の指数の再計算(元のファイルは書き換えない。修正版は AIX_TAG=_fixbest で別名、学習データの終わりは元と同じ AIX_TRAIN_MAX でそろえた):
   - 阪神JF 期限版: out/ai_index_hjf2026_deadline_regression_v2_ped_fixbest.csv(入力 data/entries_hjf2026_deadline.json = 元の期限版の入力、学習 〜2026-12-06)。元は out/ai_index_hjf2026_regression_v2_ped.csv。
