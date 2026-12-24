@@ -1027,7 +1027,8 @@ def ai_only(o, cfg, tmp):
                         '着順': None, '確定人気': None, '確定単勝': None, '騎手': h.get('騎手'),
                         'AI指数': round(float(h['AI指数']), 1), 'AI順位': int(h['AI順位']),
                         'AI勝率%': round(float(h['AI勝率']) * 100, 2), 'AI勝率_元': float(h['AI勝率']), 'AI3着内率_元': float(h['AI3着内率']), 'AI3着内率%': round(float(h['AI3着内率']) * 100, 2),
-                        '押し上げた要因': h['押し上げた要因'], '押し下げた要因': h['押し下げた要因']})
+                        '押し上げた要因': h['押し上げた要因'], '押し下げた要因': h['押し下げた要因'],
+                        '評価': str(h['評価']) if '評価' in a.columns and pd.notna(h.get('評価')) and str(h['評価']).strip() else None})
     # レースのフォルダの out/: 前日・当日オッズと AI の表、各馬の短評、全体の見立て(どれも最新の日付を使う)
     rout = ls(ref, f'{d}/out')
     def latest(k):

@@ -525,6 +525,7 @@
       const pr = document.createElement('div'); pr.textContent = `AI勝率 ${fmt(r['AI勝率%'], 1)}%・AI3着内率 ${fmt(r['AI3着内率%'], 1)}%` + (r['人気'] != null ? `・単勝 ${fmt(r['単勝オッズ'], 1)}倍(${r['人気']}番人気)` : '');
       if (r['短評']) { const c = document.createElement('div'); c.className = 'comment'; c.textContent = r['短評']; why.append(c); }
       why.append(pr);
+      if (r['評価']) { const m = document.createElement('div'); m.style.color = 'var(--color-warn)'; const mb = document.createElement('b'); mb.textContent = '評価: '; m.append(mb, r['評価']); why.append(m); }
       if (r['外れ']) { const m = document.createElement('div'); const mb = document.createElement('b'); mb.textContent = '外れの分析: '; m.append(mb, r['外れ']); why.append(m); }
       const det = document.createElement('details'); const sm = document.createElement('summary'); sm.textContent = '要因の数値(SHAP 値)';
       det.append(sm, up, dn);
