@@ -63,6 +63,8 @@ RACES_AI_ONLY.append(
      'ai_pattern': r'ai_index_arima2026_(\d{4}w?)(_fixed)?\.csv', 'history_file': 'data/arima_results_2006_2025.csv',
      'comment_csv': r'comments_arima2026_(\d{4}w?)\.csv', 'comment_md': r'overview_arima2026_(\d{4}w?)\.md',
      'odds_csv': r'ai_odds_arima2026_(\d{4}(?:_\d{4})?)\.csv',
+     # JRA から取ったオッズそのもの(data/)。out/ の表より新しい日付ならこちらを使う
+     'odds_real': r'odds_(\d{4})_real\.csv',
      'quotes': [(r'^- \d{4}-\d\d-\d\d\(統括室経由のユーザー決定\)', '判断')]})
 AI_INDEX = {'dir': 'models/ai_index', 'refs': ['origin/claude/model-ai-index', 'origin/claude/hq', 'HEAD'],
             # レースごとに使う出力(先頭から、あるものを使う)。統括室の指示 12/11: 期限版 v2_ped
@@ -1045,6 +1047,26 @@ def ai_only(o, cfg, tmp):
         return c[-1][1] if c else None
     pk = {x['馬名']: x for x in o.t['picks'] if x['race_key'] == race}
     fo = latest('odds_csv')
+    dfiles = ls(ref, f'{d}/data')
+    fr = sorted((m.group(1), f2) for f2 in dfiles for m in [re.fullmatch(cfg.get('odds_real', '^$'), f2)] if m)
+    if fr and (not fo or fr[-1][0] >= re.fullmatch(cfg['odds_csv'], fo).group(1)[:4]):
+        fo = None
+        fr = fr[-1][1]
+        od = csv(ref, f'{d}/data/{fr}')
+        o.check(race, f'{fr} の馬名が AI 指数の出走馬と一致', sorted(pk), sorted(od['馬名']))
+        o.check(race, f'{fr} の人気が1から頭数までの連番', list(range(1, len(od) + 1)), sorted(int(x) for x in od['人気']))
+        t = str(od['取得日時'].iloc[0])
+        mt = re.match(r'(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)', t)
+        when_o = (f"{int(mt.group(2))}/{int(mt.group(3))} {mt.group(4)} 取得" if mt else t) + '(JRA オッズ)'
+        o2 = od.dropna(subset=['単勝オッズ']); _, mp3 = market(o2['単勝オッズ'].values); mk = dict(zip(o2['馬名'], mp3))
+        for _, h in od.iterrows():
+            x = pk.get(h['馬名'])
+            if x is not None:
+                x.update({'人気': int(h['人気']) if pd.notna(h['人気']) else None, '単勝オッズ': num(h['単勝オッズ']),
+                          '人気だけ3着内%': round(mk[h['馬名']] * 100, 3) if h['馬名'] in mk else None,
+                          '時点': f'AI 指数 {f}・単勝 {when_o}'})
+        rc['予想の時点'] = f'AI 指数 {f}・単勝 {when_o}'
+        src_row(o, race, '単勝オッズ(JRA)', ref, f'{d}/data/{fr}', info, f'単勝 {when_o}。取得日時の列の原文: {t}')
     if fo:
         od = csv(ref, f'{d}/out/{fo}')
         o.check(race, f'{fo} の馬名が AI 指数の出走馬と一致', sorted(pk), sorted(od['馬名']))
@@ -1068,6 +1090,9 @@ def ai_only(o, cfg, tmp):
         if 'AI順位' in cm.columns:  # 短評が前提にした AI 順位が、表示中の AI 指数と同じか
             o.check(race, f'短評 {fc} の AI順位が表示中の AI 指数と一致', [], [h['馬名'] for _, h in cm.iterrows()
                     if h['馬名'] in pk and pd.notna(h['AI順位']) and int(h['AI順位']) != pk[h['馬名']].get('AI順位')])
+        if '単勝' in cm.columns and any(x.get('単勝オッズ') is not None for x in pk.values()):  # 短評が前提にした単勝が表示中のオッズと同じか
+            o.check(race, f'短評 {fc} の単勝が表示中のオッズと一致', [], [h['馬名'] for _, h in cm.iterrows()
+                    if h['馬名'] in pk and pd.notna(h['単勝']) and num(h['単勝']) != pk[h['馬名']].get('単勝オッズ')])
         for _, h in cm.iterrows():
             if h['馬名'] in pk and pd.notna(h['短評']):
                 pk[h['馬名']]['短評'] = str(h['短評'])

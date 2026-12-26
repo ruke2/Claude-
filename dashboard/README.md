@@ -43,7 +43,7 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 3. 集約: `python3 dashboard/build.py`。検算に不一致があると書き出さずに止まる(原因を直してから進む)。`--check` で書き出さずに検算だけできる。
 4. データのアップロード: Claude が data/*.json をアップロードする(Artifact ツールの asset: true、または claude-artifacts の upload_asset。slug は artifact.json)。返ってきた /_blob/<id> で artifact.json の assets を書き換える。
 5. 文書を作る: `python3 dashboard/make_docs.py`(page/index.html を変えたときもこれで反映される)。
-6. 書き込み: Claude が ArtifactData の batch(または claude-artifacts の db_write_files)で、datasets/<名>(10件)と files/index.html を publish/ の JSON から set する(各文書の if_version は直前に読んだ版)。同じ URL のまま更新される。
+6. 書き込み: Claude が ArtifactData の batch(または claude-artifacts の db_write_files(公開範囲が public のときは shared_live "public"、upload_asset・delete_asset は artifact_title も付ける))で、datasets/<名>(10件)と files/index.html を publish/ の JSON から set する(各文書の if_version は直前に読んだ版)。同じ URL のまま更新される。
 7. 古いアップロード(前の /_blob/<id>)を Artifact の delete(path に id)で消す。
 8. dashboard/ をコミットして claude/dashboard に push し、統括室へ報告する。
 
@@ -66,6 +66,7 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 - 2026-12-24 夜: 有馬記念の C4 採用の条件(検証部の意見: 2026年は C2 に対する改善を確認できない、人気順・市場に届かない、C4 と C5 は区別できない)を、レース別チャットの README(races/arima_2026/README.md:34、claude/race-arima_2026 990169c)から引用して表示。当日版の見出しは 正式版(条件付き採用、人気順に届かない)。検算 94件すべて一致。
 - 2026-12-24 夜: 有馬記念の枠順確定版の短評(out/comments_arima2026_1224w.csv)と見立て(out/overview_arima2026_1224w.md、claude/race-arima_2026 990169c)を取り込み。短評・見立てのファイル名の日付にも w を許した。短評の AI順位 が表示中の AI 指数と一致することを検算に追加。検算 97件すべて一致。
 - 2026-12-24 夜: 有馬記念の短評と見立てを、コンパクト版(claude/race-arima_2026 5be9df5、同じファイル名)に差し替え。詳細版(*_1224w_detail.*)はファイル名の形が合わないので読まない。検算 97件すべて一致。
+- 2026-12-26 夜: 有馬記念の前日版(claude/race-arima_2026 b944ec8)を取り込み。単勝・人気は JRA から取ったオッズ data/odds_1226_real.csv を使い(RACES_AI_ONLY の odds_real)、短評(out/comments_arima2026_1226.csv)と見立て(out/overview_arima2026_1226.md)を最新に。AI 指数は 1224w のまま(ai_vs_odds の AI 列と全頭一致を確認)。短評の単勝と AI順位が表示中の値と一致すること、人気が連番であることを検算に追加。検算 101件すべて一致。この時点でアーティファクトの公開範囲は public(リンクを知る全員)になっていた。公開範囲はこのサーバーからは変えられないので、更新の呼び出しには shared_live "public" を付ける。
 ## 掲載予定のレース
 - 朝日杯FS 2026(レース別チャット session_01MC3bAJtjJiY2gVadPBcQem、2026-12-14 連絡)。読み元:
   - AI 指数: races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex、CSV 名は追って連絡)
