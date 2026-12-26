@@ -76,9 +76,9 @@ def main():
         raise SystemExit(f'頭数が違う: JRA {len(rows)} / umaban {len(name)}')
     d = pd.DataFrame(rows)
     d['人気'] = d['単勝オッズ'].rank(method='min').astype('Int64')
-    d['取得日時'] = f'{A.fetched} JST 取得、JRA オッズページ表示 12/5 {ts}現在(前日発売の実オッズ)'
+    d['取得日時'] = f'{A.fetched} JST 取得、JRA オッズページ表示 {int(A.fetched[5:7])}/{int(A.fetched[8:10])} {ts}現在'  # 有馬記念 2026: 日付の固定文言(12/5)を取得日から作るよう修正
     d['出典URL'] = A.url
-    d['備考'] = 'netkeiba オッズ API が 403 のため JRA 公式から取得。馬番・馬名は JRA 出馬表(data/umaban_1203.csv)と全頭一致'
+    d['備考'] = f'JRA 公式から取得(netkeiba は使っていない)。馬番・馬名は JRA 出馬表({A.umaban})と全頭一致'
     d = d.sort_values(['単勝オッズ', '馬番'])
     d.to_csv(A.out, index=False, encoding='utf-8-sig')
     print(f'単勝 {ts}現在 {len(d)}頭 → {A.out}')
