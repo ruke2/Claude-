@@ -37,10 +37,10 @@ fin = [r for r in rows if r['人気'].isdigit()]
 assert all(int(r['人気']) == 1 + sum(1 for v, k in pops if v < r['最終単勝']) for r in fin), '最終オッズの順位と人気が合わない'
 # 2500m は最初の区間が 100m(7.0 など)。前半3F は 100m 区間を除いた 2〜4 区間(600m)ではなく、比較しやすい 前半(最初の区間を含む 7 区間=1300m)と後半(残り 6 区間=1200m)も残す。
 half = lap[0] < 10 if lap else False
-f3, l3 = (round(sum(lap[1:4] if half else lap[:3]), 1), round(sum(lap[-3:]), 1)) if lap else (None, None)
+f3, l3 = (round(sum(lap[:3]) + lap[3] / 2, 2) if half else round(sum(lap[:3]), 1), round(sum(lap[-3:]), 1)) if lap else (None, None)  # KNOWLEDGE R-03: 2500m は 1〜3本目 + 4本目の半分
 fh, lh = (round(sum(lap[:len(lap)-6]), 1), round(sum(lap[-6:]), 1)) if lap else (None, None)
 wx = re.search(r'<li class="weather">.*?<span class="txt">([^<]+)</span>', t, re.S); tf = re.search(r'<li class="turf">.*?<span class="txt">([^<]+)</span>', t, re.S)
-meta = dict(版='確定(ラップあり)' if lap else '速報(ラップ・通過・上がり未掲載)', 天候=wx.group(1) if wx else '', 芝=tf.group(1) if tf else '', ラップ=lap, 前半3F=f3, 後半3F=l3, 前半3F_後半3F=round(f3 - l3, 1) if lap else None, 前半3F_注記='最初の 100m 区間を除く 2〜4 区間' if half else '', 前半_距離m=(100 if half else 200)+200*(len(lap)-7) if lap else None, 前半=fh, 後半1200m=lh, 上り4F=round(sum(lap[-4:]), 1) if lap else None, 勝ちタイム=win['タイム'],
+meta = dict(版='確定(ラップあり)' if lap else '速報(ラップ・通過・上がり未掲載)', 天候=wx.group(1) if wx else '', 芝=tf.group(1) if tf else '', ラップ=lap, 前半3F=f3, 後半3F=l3, 前半3F_後半3F=round(f3 - l3, 2) if lap else None, 前半3F_注記='1〜3本目 + 4本目の半分(KNOWLEDGE R-03、2006〜2025 は 34.65〜37.6)' if half else '', 前半_距離m=(100 if half else 200)+200*(len(lap)-7) if lap else None, 前半=fh, 後半1200m=lh, 上り4F=round(sum(lap[-4:]), 1) if lap else None, 勝ちタイム=win['タイム'],
             出典_結果=f'https://www.jra.go.jp/JRADB/accessS.html (cname={cr}、JRA 今週の開催→レース結果(pw01sli00/AF)→中山8日(pw01srl00062026050820261227/D6)→11R)', 取得_結果=fr,
             出典_オッズ=f'https://www.jra.go.jp/JRADB/accessO.html (cname={co}、最終オッズ)', 取得_オッズ=fo)
 with open(R + 'data/result_2026.csv', 'w', newline='', encoding='utf-8-sig') as f:
