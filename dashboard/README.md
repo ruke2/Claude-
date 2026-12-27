@@ -67,6 +67,7 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 - 2026-12-24 夜: 有馬記念の枠順確定版の短評(out/comments_arima2026_1224w.csv)と見立て(out/overview_arima2026_1224w.md、claude/race-arima_2026 990169c)を取り込み。短評・見立てのファイル名の日付にも w を許した。短評の AI順位 が表示中の AI 指数と一致することを検算に追加。検算 97件すべて一致。
 - 2026-12-24 夜: 有馬記念の短評と見立てを、コンパクト版(claude/race-arima_2026 5be9df5、同じファイル名)に差し替え。詳細版(*_1224w_detail.*)はファイル名の形が合わないので読まない。検算 97件すべて一致。
 - 2026-12-26 夜: 有馬記念の前日版(claude/race-arima_2026 b944ec8)を取り込み。単勝・人気は JRA から取ったオッズ data/odds_1226_real.csv を使い(RACES_AI_ONLY の odds_real)、短評(out/comments_arima2026_1226.csv)と見立て(out/overview_arima2026_1226.md)を最新に。AI 指数は 1224w のまま(ai_vs_odds の AI 列と全頭一致を確認)。短評の単勝と AI順位が表示中の値と一致すること、人気が連番であることを検算に追加。検算 101件すべて一致。この時点でアーティファクトの公開範囲は public(リンクを知る全員)になっていた。公開範囲はこのサーバーからは変えられないので、更新の呼び出しには shared_live "public" を付ける。
+- 2026-12-27 当日: 有馬記念の当日版を取り込み。AI 指数は ai_index_arima2026_1227.csv(主版・稍重、claude/race-arima_2026-aiindex 2090a53)で、見出しは自動で 正式版(条件付き採用、人気順に届かない)。参考版の 1227_良 はファイル名の形が合わないので読まない。単勝は data/odds_1227_real.csv(12/27 14:32 取得)、短評・見立ては 1227 版。騎手・馬番は umaban_1227.csv と16頭一致。検算 101件すべて一致。
 ## 掲載予定のレース
 - 朝日杯FS 2026(レース別チャット session_01MC3bAJtjJiY2gVadPBcQem、2026-12-14 連絡)。読み元:
   - AI 指数: races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex、CSV 名は追って連絡)
