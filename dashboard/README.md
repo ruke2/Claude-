@@ -74,6 +74,7 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 - 2026-12-27 夕(続き2): 有馬記念の外れの分析(claude/race-arima_2026-analysis 29dc955 の races/arima_2026/analysis/out/post_有馬記念2026.md、朝日杯FS と同じ表の形)を取り込み。外れはマスカレードボール(過大評価、型 E-004)の1頭。結果が暫定の間は、メモの先頭に暫定と付ける。あわせて、AIモデル部の 12/24 の変更(a18fcbf、修正版が既定、旧版は out/legacy_cummax/)に合わせ、阪神JF・朝日杯FS の評価図は表示中の AI 指数と同じ旧版の評価(out/legacy_cummax/eval_rank.csv)を使うようにした。検算 105件すべて一致。
 - 2026-12-27 夕(続き3): 統括室の判断(阪神JF・朝日杯FS は当日の旧版を正式な記録とし、差し替えない。修正版は参考の列として並べてよい)により、AIモデル部の修正版の再計算(out/ai_index_hjf2026_1213_regression_v2_ped_fixbest.csv・out/ai_index_asahifs2026_1220_regression_v2_ped_fixbest.csv)を各馬の行に「修正版(参考)」として表示(build.py の FIXBEST_REF)。旧版と修正版の順位相関を計算し、out/fixbest/recalc_summary.csv(阪神JF 0.965・朝日杯FS 0.953)と一致することを検算。検算 109件すべて一致。
 - 2026-12-27 夕(続き4): 有馬記念の結果が確定(claude/race-arima_2026 51de0d6 以降、通過・上がりが入った)。build.py は通過・上がりが入ると暫定の表示を外すので、再ビルドで暫定の表示が外れた。着順・人気・PL は速報と同じ。検算 109件すべて一致。
+- 2026-12-27 夜: 有馬記念の振り返りを取り込み。外れの分析は確定版(claude/race-arima_2026-analysis e8ac625)。振り返り(claude/race-arima_2026 9e55fa5)は out/review_arima2026.md の5章(総括)と4章の 展開 の箇条書き、要因の点数(out/shap_groups_result_arima2026.csv)は指定の6頭・7列を表示。要因の 合計 は AI 指数 − 50(表に無い要因も含む)で、表示中の AI 指数と全頭一致を検算。過大評価の外れに過小評価の型しか当てはまらないときは「当てはまる型なし」と表示(マスカレードボール)。検算 113件すべて一致。
 ## 掲載予定のレース
 - 朝日杯FS 2026(レース別チャット session_01MC3bAJtjJiY2gVadPBcQem、2026-12-14 連絡)。読み元:
   - AI 指数: races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex、CSV 名は追って連絡)

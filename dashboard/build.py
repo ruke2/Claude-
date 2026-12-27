@@ -53,6 +53,10 @@ RACES_AI_ONLY.append(
      # 古馬版(C4)は2歳版とは別のモデル: 2歳版の README の引用・評価は付けない。版・学習データは表と同じ日付の _meta.json から
      'ai_family': 'old', 'ai_model_name': '古馬版 AI 指数',
      'analysis_refs': ['origin/claude/race-arima_2026-analysis'], 'analysis_dir': 'races/arima_2026/analysis/out', 'analysis_md': r'post_有馬記念2026\.md',
+     # 振り返り(レース別チャット): 総括の章と、論点の章の 展開 の箇条書き。要因の点数は指定の6頭・列だけ
+     'review_md': 'out/review_arima2026.md', 'review_sections': [r'^## 5\. 総括'], 'review_bullets': [(r'^## 4\. ', r'^- 展開')],
+     'review_shap': ('out/shap_groups_result_arima2026.csv', ['クロワデュノール', 'バステール', 'ダノンデサイル', 'マスカレードボール', 'ゴリアット', 'ヴェルテンベルク'],
+                     ['騎手', '3着内率系', '近走着差', '格', '馬場', '枠', '合計']),
      # ユーザー決定(2026-12-24): C4 を条件付きで正式採用。当日版(この日付以降の版)から正式版として表示する
      # 各行: (参照の候補, 行の形, 見出し)。統括室の記録と、レース別チャットの記録(条件=検証部の意見)
      'decision': {'path': 'races/arima_2026/README.md', 'formal_from': '1227',
@@ -932,13 +936,56 @@ def ai_only(o, cfg, tmp):
                         if x is not None:
                             hit += 1
                             x['外れ'] = rec.get('外れ') or None
-                            x['当てはまった型'] = rec.get('当てはまった馬の型') or None
+                            ty = rec.get('当てはまった馬の型') or None
+                            if ty and x['外れ'] == '過大評価' and all('過小評価' in t for t in ty.split('; ')):
+                                ids = '・'.join(t.split(' ')[0] for t in ty.split('; '))
+                                ty = f'当てはまる型なし({ids} は過小評価の型で、過大評価の説明にならない)'
+                            x['当てはまった型'] = ty
                     o.check(race, f'外れの分析の表の馬名が出走馬と一致({mds[-1]})', len(pk), hit)
                     bullets = [ln for ln in lines if ln.startswith('- ')]
                     pre = ['- 暫定: JRA が成績を未確定と表示していた時点の結果による分析。確定版で計算し直される'] if rc.get('結果の注記') else []
                     o.add('notes', {'race_key': race, '種類': '外れの分析', '出典': path, '本文': '\n'.join(pre + bullets)})
                     o.add('sources', {'race_key': race, '種類': '外れの分析', '参照': ainf['参照'], 'コミット': ainf['コミット'],
                                       'ファイル': path, '注記': '分析担当。馬ごとの 外れ・型 は AI 指数の欄に表示'})
+            if cfg.get('review_md') and cfg['review_md'].split('/')[-1] in ls(ref, f'{d}/out'):
+                rpath = f"{d}/{cfg['review_md']}"
+                lines = text(ref, rpath).splitlines()
+                parts = []
+                for pat in cfg.get('review_sections', []):
+                    i = next((k for k, ln in enumerate(lines) if re.search(pat, ln)), None)
+                    o.check(race, f'振り返りの章が見つかる: {pat}', True, i is not None)
+                    if i is not None:
+                        j = next((k for k in range(i + 1, len(lines)) if lines[k].startswith('## ')), len(lines))
+                        parts.append('\n'.join(ln for ln in lines[i + 1:j] if ln.strip()))
+                for sec, bpat in cfg.get('review_bullets', []):
+                    i = next((k for k, ln in enumerate(lines) if re.search(sec, ln)), None)
+                    j = next((k for k in range(i + 1, len(lines)) if lines[k].startswith('## ')), len(lines)) if i is not None else 0
+                    b = next((k for k in range(i + 1, j) if re.search(bpat, lines[k])), None) if i is not None else None
+                    o.check(race, f'振り返りの箇条書きが見つかる: {bpat}', True, b is not None)
+                    if b is not None:
+                        blk = [lines[b]]
+                        k = b + 1
+                        while k < j and lines[k].startswith('  '):
+                            blk.append(lines[k]); k += 1
+                        parts.append('\n'.join(blk))
+                if parts:
+                    o.add('notes', {'race_key': race, '種類': '振り返り', '出典': f'{rpath}({ref} {info["コミット"]})', '本文': '\n\n'.join(parts)})
+                    src_row(o, race, '振り返り', ref, rpath, info, '総括の章と、展開の箇条書きを表示')
+            if cfg.get('review_shap'):
+                fs, names, cols = cfg['review_shap']
+                if fs.split('/')[-1] in ls(ref, f'{d}/out'):
+                    sh = csv(ref, f'{d}/{fs}'); sh = sh.rename(columns={sh.columns[0]: '馬名'}).set_index('馬名')
+                    grp = [c for c in sh.columns if c not in ('合計', '着順', 'AI順位')]
+                    byname = {x['馬名']: x for x in pk}
+                    # 合計は AI 指数 − 50(表に無い要因も含む)。表示中の AI 指数と照合する(指数は小数1桁なので ±0.06)
+                    o.check(race, f'{fs} の 合計 = 表示中の AI 指数 − 50(全頭)', [], [n for n in sh.index if n in byname and
+                            abs(float(sh.loc[n, '合計']) - (byname[n]['AI指数'] - 50)) > 0.06])
+                    o.check(race, f'{fs} の着順・AI順位が表示と一致', [], [n for n in sh.index if n in byname and
+                            (int(sh.loc[n, '着順']) != byname[n].get('着順') or int(sh.loc[n, 'AI順位']) != byname[n].get('AI順位'))])
+                    for n in names:
+                        if n in sh.index and n in byname:
+                            byname[n]['結果後の要因'] = '・'.join(f"{c if c != '合計' else '合計(指数−50、表に無い要因も含む)'} {float(sh.loc[n, c]):+.2f}".replace('-', '−') for c in cols)
+                    src_row(o, race, '要因の点数(結果後、指数pt)', ref, f'{d}/{fs}', info, '指定の6頭・7列だけ表示')
             # 事後評価: 振り返りの値(review_2026_scores.csv)があればそれを表示し、build.py の計算と照合する。無ければ build.py の計算を表示
             mine = []
             if len(fin) >= 3:
