@@ -12,3 +12,4 @@
   - 短評は 3e3ea60(14:47 JST)。
   - 良の版(b63be7f)は表示に使っていない。
   - ダッシュボードに表示された時刻は、ダッシュボード部の commit で確かめる(未確認)。
+- input/result.csv: claude/race-arima_2026 の 51de0d6 にある data/result_2026.csv(JRA の確定版、16:08:57 JST に取得)。速報版の 1427e12 とは16頭すべてで一致した。ラップは result_2026_meta.json から取った。
