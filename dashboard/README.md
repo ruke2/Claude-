@@ -72,6 +72,7 @@ artifact.json      公開先の URL と、アップロード済みデータフ�
 - 2026-12-27 夕: 有馬記念の結果(速報、data/result_2026.csv、claude/race-arima_2026 1427e12)を取り込み。単勝の列名 最終単勝 に対応。通過・上がりが空のあいだは 結果の注記 を付け、カードと見出しに 結果(速報・暫定) と出す。事後の PL は AI 5.437・人気(最終オッズ)6.0512 で、レース別チャットの out/score_arima2026.md と一致。当日版で AI 指数が正式版になったので、カード・タイルの AI のラベルは races の AI指数の位置づけ から作るようにした。検算 104件すべて一致。
 - 2026-12-27 夕(続き): レース別チャットの連絡(16:05 の JRA 結果ページは成績未確定の表示)を受け、有馬記念の結果の表示を 結果は暫定(JRA 未確定表示) に改めた。確定の連絡が来たら差し替える。
 - 2026-12-27 夕(続き2): 有馬記念の外れの分析(claude/race-arima_2026-analysis 29dc955 の races/arima_2026/analysis/out/post_有馬記念2026.md、朝日杯FS と同じ表の形)を取り込み。外れはマスカレードボール(過大評価、型 E-004)の1頭。結果が暫定の間は、メモの先頭に暫定と付ける。あわせて、AIモデル部の 12/24 の変更(a18fcbf、修正版が既定、旧版は out/legacy_cummax/)に合わせ、阪神JF・朝日杯FS の評価図は表示中の AI 指数と同じ旧版の評価(out/legacy_cummax/eval_rank.csv)を使うようにした。検算 105件すべて一致。
+- 2026-12-27 夕(続き3): 統括室の判断(阪神JF・朝日杯FS は当日の旧版を正式な記録とし、差し替えない。修正版は参考の列として並べてよい)により、AIモデル部の修正版の再計算(out/ai_index_hjf2026_1213_regression_v2_ped_fixbest.csv・out/ai_index_asahifs2026_1220_regression_v2_ped_fixbest.csv)を各馬の行に「修正版(参考)」として表示(build.py の FIXBEST_REF)。旧版と修正版の順位相関を計算し、out/fixbest/recalc_summary.csv(阪神JF 0.965・朝日杯FS 0.953)と一致することを検算。検算 109件すべて一致。
 ## 掲載予定のレース
 - 朝日杯FS 2026(レース別チャット session_01MC3bAJtjJiY2gVadPBcQem、2026-12-14 連絡)。読み元:
   - AI 指数: races/asahifs_2026/aiindex/(ブランチ claude/race-asahifs_2026-aiindex、CSV 名は追って連絡)

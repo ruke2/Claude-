@@ -2,17 +2,17 @@
   "url": "https://claude.ai/artifact/WZq7oFYuadVK5agPhsqZ45",
   "type": "Data(Dashboard)",
   "assets": {
-    "races": "/_blob/9b28c7ea6769c711d1f5cf24f84aa494",
-    "picks": "/_blob/fbdc4864192aff6dc42ffc21712b6cce",
-    "history_races": "/_blob/8bb526f44b7abe2d7b3ef9cc159638b8",
-    "history_runners": "/_blob/77087ed91d9bd78a0800a3a1ad3e4cf6",
-    "backtest": "/_blob/480cbeeb857c9fed1cc22e58873c1c2d",
-    "live_eval": "/_blob/05ebe3b28e2f1498517b7e1fedefa7a1",
-    "bets": "/_blob/08c2d94b1b65c30bf38248627b8f5a53",
-    "notes": "/_blob/bd20ff54d8a6d218f11a795376ea807e",
-    "sources": "/_blob/88387c470c8fd9de6c0c742eade66dce",
-    "checks": "/_blob/c11e5e3287d4e7edf1661721d79e243f",
-    "ai_eval": "/_blob/9594b9a1d0781f1659c3fed9234e4c0a"
+    "races": "/_blob/49623db5cb20120809a5817c295bc1f5",
+    "picks": "/_blob/b813901ee4b83b327db7c3bd6fc6a80c",
+    "history_races": "/_blob/8b90118362b49d1b2b09c5aa1460b503",
+    "history_runners": "/_blob/4ef6ace9a2f3948ba30ce1644001a118",
+    "backtest": "/_blob/0f7286da444b0714ff644aab58d0a838",
+    "live_eval": "/_blob/9083fd8a4140433b70dde498f5487a1d",
+    "bets": "/_blob/d10aedd449f8c78dc114c78a04846c04",
+    "notes": "/_blob/4171ed713b9981ec85ca08c0f0f3c2f0",
+    "sources": "/_blob/60eea444733c38604c3cc54523829928",
+    "checks": "/_blob/58a690520091385678b85676cfc07755",
+    "ai_eval": "/_blob/05f813343b287e2d97c3072ba6ca963e"
   },
   "slug": "ef6e799d-447b-47d7-941c-0aa9470eeed2"
 }

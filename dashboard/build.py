@@ -1199,6 +1199,37 @@ FIXBEST = {'races': ['hanshinjf_2026', 'asahifs_2026'], 'refs': ['origin/claude/
            'decision_refs': ['origin/claude/hq'], 'decision_pat': r'^- 2歳版 features\.py の best_\* 修正'}
 
 
+# 統括室(12/27): 旧版の AI 指数を正式な記録として残し、修正版の再計算は参考の列として並べる
+FIXBEST_REF = {'hanshinjf_2026': ('ai_index_hjf2026_1213_regression_v2_ped_fixbest.csv', '阪神JF 当日馬体重版(訂正)'),
+               'asahifs_2026': ('ai_index_asahifs2026_1220_regression_v2_ped_fixbest.csv', '朝日杯FS 当日馬体重版')}
+
+
+def fixbest_ref(o):
+    info = pick_ref(FIXBEST['refs'], FIXBEST['dir']); ref = info['参照']; d = FIXBEST['dir'] + '/out'
+    outs = ls(ref, d)
+    summ = csv(ref, f'{d}/fixbest/recalc_summary.csv') if 'recalc_summary.csv' in ls(ref, f'{d}/fixbest') else None
+    for race, (fname, label) in FIXBEST_REF.items():
+        if fname not in outs:
+            continue
+        fx = csv(ref, f'{d}/{fname}')
+        pk = {x['馬名']: x for x in o.t['picks'] if x['race_key'] == race and x.get('AI指数') is not None}
+        o.check(race, f'修正版の再計算 {fname} の馬名が表示中の AI 指数と一致', sorted(pk), sorted(fx['馬名']))
+        for _, h in fx.iterrows():
+            x = pk.get(h['馬名'])
+            if x is not None:
+                x.update({'修正版AI順位': int(h['AI順位']), '修正版AI指数': round(float(h['AI指数']), 1)})
+        if summ is not None:
+            row = summ[summ['レース'] == label]
+            if len(row):
+                m = fx.set_index('馬名')['AI順位'].astype(float)
+                mine = pd.Series({k: v['AI順位'] for k, v in pk.items()}).astype(float)
+                rho = round(float(mine.corr(m.loc[mine.index], method='spearman')), 3)
+                o.check(race, f'旧版と修正版の順位相関(recalc_summary.csv の {label})', float(row['順位の相関'].iloc[0]), rho,
+                        ok=abs(rho - float(row['順位の相関'].iloc[0])) < 0.0015)
+        o.add('sources', {'race_key': race, '種類': '修正版の AI 指数(参考、AIモデル部の再計算)', '参照': ref, 'コミット': info['コミット'],
+                          'ファイル': f'{d}/{fname}', '注記': '正式な記録は当日に出した旧版。修正版は参考の列として並べる(統括室 12/27)。README 12章'})
+
+
 def shared_notes(o):
     """他のレースの記録にある注記を、統括室の指示で載せる(前置き + 原文)。"""
     for (race, srefs, spath, spat, pre) in AI_INDEX.get('shared_notes', []):
@@ -1261,6 +1292,7 @@ def main():
             ai_only(o, cfg, tmp)
         fixbest_notes(o)
         shared_notes(o)
+        fixbest_ref(o)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
