@@ -316,7 +316,8 @@
     if (!r) { el.textContent = '—'; return; }
     const pred = r.filter((x) => x['予想'] === '出した').length;
     const done = r.filter((x) => x['状態'] === '結果確定').length;
-    el.textContent = `${r.length}レース(結果確定 ${done}、発走前 ${r.length - done})。予想を公表したのは ${pred}レースで、残りは予想を出さない判断をしている。`;
+    const soku = r.filter((x) => x['状態'] === '結果確定' && x['結果の注記']).length;
+    el.textContent = `${r.length}レース(結果確定 ${done - soku}${soku ? `、結果速報 ${soku}` : ''}、発走前 ${r.length - done})。予想を公表したのは ${pred}レースで、残りは予想を出さない判断をしている。`;
   });
 
   dash.draw('race-cards', (el) => {
@@ -333,7 +334,7 @@
       const chips = add('span', 'chips');
       const chip = (t, c) => { const s = document.createElement('span'); s.className = 'chip ' + (c || ''); s.textContent = t; chips.appendChild(s); };
       chip(x['予想'] === '出した' ? '予想を公表した' : '予想は出していない', x['予想'] === '出した' ? 'ok' : 'bad');
-      chip(x['状態'], x['状態'] === '結果確定' ? '' : 'warn');
+      chip(x['結果の注記'] ? '結果(速報・暫定)' : x['状態'], x['状態'] === '結果確定' && !x['結果の注記'] ? '' : 'warn');
       if (x['暫定']) chip('モデルは暫定', 'warn');
       const top = picks.filter((p) => p.race_key === x.race_key && FIN(p['着順'])).sort((a, c) => a['着順'] - c['着順']);
       const pod = add('div', 'podium');
@@ -355,7 +356,7 @@
         v.append(bb, s);
       } else if (x['AI上位8頭の3着内'] != null) {
         const bb = document.createElement('b'); bb.textContent = `${x['AI上位8頭の3着内']}/3`;
-        const s = document.createElement('span'); s.textContent = `AI 指数(参考値)上位8頭に入った3着内。AI 1位 ${x['AI1位']} は ${fmt(x['AI1位の着順'])}着`;
+        const s = document.createElement('span'); s.textContent = `AI 指数(${String(x['AI指数の位置づけ'] || '参考値').split(/[(\uff08]/)[0]})上位8頭に入った3着内。AI 1位 ${x['AI1位']} は ${fmt(x['AI1位の着順'])}着`;
         v.append(bb, s);
       } else if (x['AI1位']) {
         v.textContent = `印は作っていない。AI 指数(参考値)の1位は ${x['AI1位']}`;
@@ -385,7 +386,7 @@
 
   // ---------- レースの画面
   dash.draw('race-title', (el) => { const x = race(); el.textContent = x ? `${x['レース名']} ${x['年']}` : '—'; });
-  dash.draw('race-sub', (el) => { const x = race(); el.textContent = x ? `${x['開催日']}・${x['競馬場']} ${x['コース']}・${x['グレード']}・${x['状態']}。モデル: ${x['モデル']}(${x['モデルの扱い']})` : '—'; });
+  dash.draw('race-sub', (el) => { const x = race(); el.textContent = x ? `${x['開催日']}・${x['競馬場']} ${x['コース']}・${x['グレード']}・${x['結果の注記'] ? `結果は速報(暫定)` : x['状態']}。モデル: ${x['モデル']}(${x['モデルの扱い']})` : '—'; });
   dash.draw('race-banner', (el) => {
     el.replaceChildren(); const x = race(); if (!x) return;
     const d = document.createElement('div'); d.className = 'banner';
@@ -402,7 +403,7 @@
     el.textContent = t.length ? t.map((p) => `${p['馬名']}(${p['確定人気']})`).join('・') : 'まだ無い';
   });
   const useAI = (x) => x && x['モデル上位8頭の3着内'] == null && x['AI上位8頭の3着内'] != null;
-  dash.draw('t-top8-k', (el) => { el.textContent = useAI(race()) ? 'AI 指数(参考値)上位8頭に入った3着内' : 'モデル上位8頭に入った3着内'; });
+  dash.draw('t-top8-k', (el) => { el.textContent = useAI(race()) ? `AI 指数(${String(race()['AI指数の位置づけ'] || '参考値').split(/[(\uff08]/)[0]})上位8頭に入った3着内` : 'モデル上位8頭に入った3着内'; });
   dash.draw('t-top8', (el) => {
     const x = race(); const f = useAI(x) ? 'AI上位8頭の3着内' : 'モデル上位8頭の3着内';
     el.dataset.source = 'races'; el.dataset.field = f; el.dataset.row = String((rows('races') || []).indexOf(x));

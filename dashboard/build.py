@@ -858,6 +858,8 @@ def ai_only(o, cfg, tmp):
             runners = runner_rows(race, hist, cols)
             if 'result_2026.csv' in files:
                 r26 = csv(ref, f'{d}/data/result_2026.csv'); r26 = r26[pd.to_numeric(r26['着順'], errors='coerce').notna()].copy(); r26['年'] = 2026
+                if '単勝オッズ' not in r26.columns and '最終単勝' in r26.columns:
+                    r26 = r26.rename(columns={'最終単勝': '単勝オッズ'})
                 runners += runner_rows(race, r26, cols)
             o.add('history_runners', runners)
             def pace_of(v):
@@ -883,6 +885,10 @@ def ai_only(o, cfg, tmp):
         # 結果(あれば)
         if 'result_2026.csv' in files:
             res = csv(ref, f'{d}/data/result_2026.csv')
+            if '単勝オッズ' not in res.columns and '最終単勝' in res.columns:
+                res = res.rename(columns={'最終単勝': '単勝オッズ'})
+            # 速報(通過・上がりが空)のうちは暫定として表示する
+            sokuho = all(c in res.columns and res[c].isna().all() for c in ['通過', '上がり3F'])
             rd = res.set_index('馬名')
             pk = [x for x in o.t['picks'] if x['race_key'] == race]
             for x in pk:
@@ -895,6 +901,8 @@ def ai_only(o, cfg, tmp):
                     len(fin) == int(pd.to_numeric(res['着順'], errors='coerce').notna().sum()))
             t3 = [x['馬名'] for x in fin[:3]]
             if fin:
+              if sokuho:
+                  rc['結果の注記'] = '結果は JRA の速報(通過順・上がりは未入力)。確定版で差し替える'
               rc.update({'状態': '結果確定', '頭数': len(fin), '1着': fin[0]['馬名'], '1着_人気': fin[0]['確定人気'],
                        'AI上位8頭の3着内': sum(1 for x in pk if x['AI順位'] <= 8 and x['馬名'] in t3),
                        'AI1位の着順': next(x['着順'] for x in pk if x['AI順位'] == 1)})
@@ -1110,6 +1118,8 @@ def ai_only(o, cfg, tmp):
         dec = cfg.get('decision')
         formal = bool(dec) and day[:4] >= dec['formal_from']
         rc['モデル'] = f"{meta['version']}({'正式版、条件付き採用' if formal else '参考値'})"
+        if formal:
+            rc['予想'] = '出さない(AI 指数の表示のみ。印・買い目は無い)'
         rc['モデルの扱い'] = ('条件付きで正式採用(2026-12-24 ユーザー決定)。人気順の並びには届かない' if dec else
                           '参考値(人気順の並びに届かない。正式採用はユーザー承認待ち)')
         if dec:
