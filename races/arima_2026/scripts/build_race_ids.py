@@ -1,7 +1,7 @@
-"""朝日杯FS 2006〜2025年(阪神JF 版 races/hanshinjf_2026/scripts/build_race_ids.py を直したもの)のレースを JRA 公式で特定し、data/race_ids.csv を作る。
-経路: G1 過去成績(datafile/seiseki/g1/afs/result/afsYYYY.html(コード afs は https://www.jra.go.jp/datafile/seiseki/replay/2026/g1.html のリンクで確認))で開催日・開催を確認
+"""有馬記念 2006〜2025年(朝日杯FS 版 races/asahifs_2026/scripts/build_race_ids.py を直したもの)のレースを JRA 公式で特定し、data/race_ids.csv を作る。
+経路: G1 過去成績(datafile/seiseki/g1/arima/result/arimaYYYY.html(コード arima は https://www.jra.go.jp/datafile/seiseki/replay/2026/g1.html のリンクで確認))で開催日・開催を確認
  → 過去のレース結果検索(accessS pw01skl00999999/B3)のページ内 objParam から月別一覧の cname
- → 月別一覧の開催日リンク(pw01srl...)→ レース一覧の 朝日杯フューチュリティS の行の結果リンク(pw01sde...)・オッズリンク(pw151ou...)。
+ → 月別一覧の開催日リンク(pw01srl...)→ レース一覧の 有馬記念 の行の結果リンク(pw01sde...)・オッズリンク(pw151ou...)。
 cname はすべてページのリンクから取る。python3 -I scripts/build_race_ids.py
 """
 import re, sys, os, csv, unicodedata, html
@@ -15,8 +15,8 @@ search = j.read(j.post('/JRADB/accessS.html', 'pw01skl00999999/B3', 'jra_kako_se
 objp = dict(re.findall(r'objParam\["(\d{4})"\]="([0-9A-F]{2})"', search))
 rows = []
 for y in range(2006, 2026):
-    df_url = f'https://www.jra.go.jp/datafile/seiseki/g1/afs/result/afs{y}.html'
-    t = unicodedata.normalize('NFKC', html.unescape(j.read(j.get(df_url, f'datafile_afs{y}.html'))))  # 2017年以降は (日曜)&nbsp;5回阪神6日 の形
+    df_url = f'https://www.jra.go.jp/datafile/seiseki/g1/arima/result/arima{y}.html'
+    t = unicodedata.normalize('NFKC', html.unescape(j.read(j.get(df_url, f'datafile_arima{y}.html'))))  # 2017年以降は (日曜)&nbsp;5回阪神6日 の形
     m = re.search(r'(\d{4})年\s*(\d+)月(\d+)日\s*[((][^))]*[))]\s*(\d+)回(\S\S)(\d+)日', t)
     yy, mo, dd, kai, place, nichi = m.groups()
     assert int(yy) == y
@@ -33,7 +33,7 @@ for y in range(2006, 2026):
     dt = j.read(j.post('/JRADB/accessS.html', cn_day, f'jra_kako_day_{date}_{place}.html'))
     # レース行(tr)ごとに分ける
     trs = re.findall(r'<tr>(.*?)</tr>', dt, flags=re.S)
-    hit = [tr for tr in trs if '朝日' in tr and 'フューチュリティ' in tr]  # 一覧の表記は 朝日フューチュリティ(2006年)など略称
+    hit = [tr for tr in trs if '有馬記念' in tr]
     assert len(hit) == 1, (y, len(hit))
     tr = hit[0]
     res = re.search(r'accessS\.html\?CNAME=(pw01sde\d+/[0-9A-F]{2})', tr).group(1)
@@ -51,7 +51,7 @@ for y in range(2006, 2026):
     assert core[9:11] == PLACE2CODE[place] and core[11:15] == str(y) and core[15:17] == f'{int(kai):02d}' and core[17:19] == f'{int(nichi):02d}' and core[19:21] == f'{rn:02d}' and core[21:29] == date, core
     rows.append({'年': y, '開催日': f'{y}-{int(mo):02d}-{int(dd):02d}', '開催': want, '場': place, 'R': rn,
                  'コース': f'{course}{dist}', '回り内外': f'右・{gai}' if gai else '右(内外表記なし)', '頭数_一覧': nhead,
-                 'race_id_netkeiba形式': rid, 'netkeiba照合': '未照合(netkeiba 403、2026-12-14)',
+                 'race_id_netkeiba形式': rid, 'netkeiba照合': '未照合(netkeiba 403 のため照合しない、2026-12-22)',
                  '結果cname': res, '結果URL': f'https://www.jra.go.jp/JRADB/accessS.html?CNAME={res}',
                  'オッズcname': odd, 'オッズURL': 'https://www.jra.go.jp/JRADB/accessO.html (POST cname)',
                  'レース一覧cname': cn_day, '月別一覧cname': cn_month, 'G1過去成績URL': df_url})
