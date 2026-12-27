@@ -52,6 +52,7 @@ RACES_AI_ONLY.append(
      'ai_refs': ['origin/claude/race-arima_2026-aiindex'], 'ai_dir': 'races/arima_2026/aiindex/out',
      # 古馬版(C4)は2歳版とは別のモデル: 2歳版の README の引用・評価は付けない。版・学習データは表と同じ日付の _meta.json から
      'ai_family': 'old', 'ai_model_name': '古馬版 AI 指数',
+     'analysis_refs': ['origin/claude/race-arima_2026-analysis'], 'analysis_dir': 'races/arima_2026/analysis/out', 'analysis_md': r'post_有馬記念2026\.md',
      # ユーザー決定(2026-12-24): C4 を条件付きで正式採用。当日版(この日付以降の版)から正式版として表示する
      # 各行: (参照の候補, 行の形, 見出し)。統括室の記録と、レース別チャットの記録(条件=検証部の意見)
      'decision': {'path': 'races/arima_2026/README.md', 'formal_from': '1227',
@@ -794,18 +795,22 @@ def ai_index(o):
         rc.update(override)
         if override:
             top = {'馬名': override['AI1位']}
-        # AI 指数の評価(2023〜2025年、AIモデル部の out/eval_rank.csv)。この版と人気順の行だけ
-        if 'eval_rank.csv' in outs and meta.get('version'):
-            ev = csv(ref, f'{d}/out/eval_rank.csv')
+        # AI 指数の評価(2023〜2025年、AIモデル部)。表示中の AI 指数は best_* 修正前(旧版)の値なので、旧版の評価
+        # (12/24 に修正版が既定になってからは out/legacy_cummax/eval_rank.csv)を使う。この版と人気順の行だけ
+        legacy = ls(ref, f'{d}/out/legacy_cummax') if 'legacy_cummax' in outs else []
+        evp = f'{d}/out/legacy_cummax/eval_rank.csv' if 'eval_rank.csv' in legacy else (f'{d}/out/eval_rank.csv' if 'eval_rank.csv' in outs else None)
+        if evp and meta.get('version'):
+            ev = csv(ref, evp)
             ev = ev[ev['model'].isin([meta['version'], '人気順'])]
+            lab = '(旧版=修正前、表示中の AI 指数と同じ版)' if 'legacy' in evp else ''
             for _, e in ev.iterrows():
                 o.add('ai_eval', {'race_key': race, '並び': 'AI 指数' if e['model'] != '人気順' else '人気順', 'model': e['model'],
                                   '対象': e['対象'], 'レース数': int(e['レース数']), '順位相関(Spearman)': round(float(e['Spearman']), 4),
                                   '1位の勝率%': round(float(e['1位の勝率']) * 100, 1), '1位の3着内率%': round(float(e['1位の3着内率']) * 100, 1),
-                                  '期間': '2023〜2025年', '出典': f'{d}/out/eval_rank.csv(README 7.2)'})
+                                  '期間': '2023〜2025年', '出典': f'{evp}(README 7.2){lab}'})
             sel = [x for x in o.t['ai_eval'] if x['race_key'] == race and x['対象'] == '芝(主)' and x['並び'] == 'AI 指数']
-            o.check(race, 'AI 評価 芝(主) Spearman(README 7.2 の 0.6043)', 0.6043, sel[0]['順位相関(Spearman)'] if sel else None)
-            src_row(o, race, 'AI 指数の評価(2023〜2025年)', ref, f'{d}/out/eval_rank.csv', info)
+            o.check(race, 'AI 評価 芝(主) Spearman(README 7.2 の 0.6043、旧版)', 0.6043, sel[0]['順位相関(Spearman)'] if sel else None)
+            src_row(o, race, 'AI 指数の評価(2023〜2025年)', ref, evp, info, lab)
         fin = [x for x in p if x.get('着順') is not None]
         if fin:
             t3 = [x['馬名'] for x in sorted(fin, key=lambda x: x['着順'])[:3]]
@@ -930,7 +935,8 @@ def ai_only(o, cfg, tmp):
                             x['当てはまった型'] = rec.get('当てはまった馬の型') or None
                     o.check(race, f'外れの分析の表の馬名が出走馬と一致({mds[-1]})', len(pk), hit)
                     bullets = [ln for ln in lines if ln.startswith('- ')]
-                    o.add('notes', {'race_key': race, '種類': '外れの分析', '出典': path, '本文': '\n'.join(bullets)})
+                    pre = ['- 暫定: JRA が成績を未確定と表示していた時点の結果による分析。確定版で計算し直される'] if rc.get('結果の注記') else []
+                    o.add('notes', {'race_key': race, '種類': '外れの分析', '出典': path, '本文': '\n'.join(pre + bullets)})
                     o.add('sources', {'race_key': race, '種類': '外れの分析', '参照': ainf['参照'], 'コミット': ainf['コミット'],
                                       'ファイル': path, '注記': '分析担当。馬ごとの 外れ・型 は AI 指数の欄に表示'})
             # 事後評価: 振り返りの値(review_2026_scores.csv)があればそれを表示し、build.py の計算と照合する。無ければ build.py の計算を表示
