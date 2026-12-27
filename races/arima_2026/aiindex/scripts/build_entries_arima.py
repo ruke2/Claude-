@@ -27,6 +27,11 @@ if src:
     if sh['馬名'].duplicated().any():
         err.append('馬名の重複 ' + str(sh.loc[sh['馬名'].duplicated(), '馬名'].tolist()))
     foreign = set(sh.loc[sh.get('所属', pd.Series('', index=sh.index)).str.contains('本会外'), '馬名'])  # 外国馬(JRA の戦績が無い、K-12)
+    if 'horse_id' in sh:  # 登録表に無いが JRA の戦績がある馬(ゴリアット、2026-12-27)。出馬表の horse_id で結び付ける
+        lk = sh[(sh['horse_id'] != '') & ~sh['馬名'].isin(set(reg['馬名'].map(norm)))]
+        reg = pd.concat([reg, pd.DataFrame({'馬名': lk['馬名'], 'horse_id': lk['horse_id'], '負担重量': lk['斤量']})], ignore_index=True)
+        if len(lk):
+            print('horse_id で結び付けた馬:', lk[['馬名', 'horse_id']].values.tolist())
     extra = set(sh['馬名']) - set(reg['馬名'].map(norm)) - foreign
     if extra:
         err.append('登録馬に無い馬 ' + str(sorted(extra)))
