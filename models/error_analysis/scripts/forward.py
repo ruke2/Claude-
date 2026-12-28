@@ -28,7 +28,7 @@ POP_BANDS = [0, 1, 3, 6, 9, 99]
 
 
 def load():
-    f = pd.read_csv(AI + 'data/features.csv', dtype={'race_key': str, 'horse_id': str}, low_memory=False)
+    f = pd.read_csv(AI + os.environ.get('AIX_FEATURES', 'data/features.csv'), dtype={'race_key': str, 'horse_id': str}, low_memory=False)
     f = f[f['class'] != '新馬'].copy()
     f['place'] = f['place'].astype('category')
     f['odds'] = pd.to_numeric(f['単勝オッズ'], errors='coerce')
