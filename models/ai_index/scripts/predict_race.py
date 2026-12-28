@@ -25,6 +25,8 @@ odds_path = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != '-' else None
 runs = load_runs()
 date = E['日付']
 runs = runs[runs['日付'] < date]
+if os.environ.get('AIX_TRAIN_MAX'):  # 過去の指数の再計算で、元と同じ学習データの終わりにそろえる(例 2026-12-06)
+    runs = runs[runs['日付'] <= os.environ['AIX_TRAIN_MAX']]
 key = E['race_key']
 rows = []
 for h in E['出走馬']:
@@ -65,7 +67,7 @@ for row in ct:
     dn.append('; '.join(f'{jname(feats[j])} {row[j]:+.3f}' for j in o[:3] if row[j] < 0))
 tgt['押し上げた要因'] = up; tgt['押し下げた要因'] = dn
 assert np.allclose(ct.sum(axis=1), s - s.mean(), atol=1e-6)
-pd.DataFrame(ct, columns=[jname(c) for c in feats], index=tgt['馬名'].values).round(4).to_csv(R + f'out/shap_{name}_{ver.replace("+", "_")}.csv', encoding='utf-8-sig')
+pd.DataFrame(ct, columns=[jname(c) for c in feats], index=tgt['馬名'].values).round(4).to_csv(R + f'out/shap_{name}_{ver.replace("+", "_")}' + os.environ.get('AIX_TAG', '') + '.csv', encoding='utf-8-sig')
 out = tgt[['馬番', '馬名', 'horse_id', 's', 'AI指数', 'AI順位', 'AI勝率', 'AI3着内率', 'nrun', 'nwin', 'l_finpct', 'l_tdiff', 'best_fig', 'l_agpct', 'jk_rate', '押し上げた要因', '押し下げた要因']].copy()
 if odds_path:
     od = pd.read_csv(odds_path)
@@ -79,7 +81,7 @@ if odds_path:
     out['人気'] = out['単勝オッズ'].rank(method='min').astype(int)
 out = out.sort_values('AI順位')
 assert abs(out['AI勝率'].sum() - 1) < 1e-9 and abs(out['AI3着内率'].sum() - min(3, len(out))) < 1e-6
-tag = name + ('_' + ver.replace('+', '_') if len(sys.argv) > 3 else '')
+tag = name + ('_' + ver.replace('+', '_') if len(sys.argv) > 3 else '') + os.environ.get('AIX_TAG', '')
 out.to_csv(R + f'out/ai_index_{tag}.csv', index=False, encoding='utf-8-sig')
 json.dump({'version': ver, 'model': obj, 'rounds': it, 'a': a, 'sigma': sig, 'train_rows': len(hist), 'train_max_date': str(hist['date'].max())},
           open(R + f'out/ai_index_{tag}_meta.json', 'w'), ensure_ascii=False, indent=1, default=str)

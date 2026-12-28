@@ -2,3 +2,4 @@ data/raw/
 __pycache__/
 data/fetch_run*.log
 data/features.csv
+data/features_fixbest.csv
