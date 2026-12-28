@@ -2,7 +2,7 @@
 
 - 依頼: ユーザー(2026-12-12)。なぜ予想を外したのかを分析し、モデルの改善に活かす。モデルを組むだけでなく、組み方そのものを、いろいろな事象に臨機応変に対応できるようにする。
 - 対象: AIモデル部の AI 指数(models/ai_index/、ブランチ claude/model-ai-index)。分析の対象モデルは採用中の regression+v2+ped(models/ai_index/out/model_choice.json の chosen)。
-- 担当: 分析部チャット(ブランチ claude/model-error-analysis)。報告先は統括室 session_01MC3bAGnSyLS8HN3R2xJ3M2。
+- 担当: 分析部チャット(セッション session_01MC3bAKR3wdXa5krLvj8xRA、ブランチ claude/model-error-analysis)。報告先は統括室 session_01MC3bAGnSyLS8HN3R2xJ3M2。
 
 ## 状況
 - 2026-12-12: 着手。AIモデル部のコード・データ(ブランチ claude/model-ai-index、models/ai_index)を scratchpad に展開し、features.py で特徴量を作り直して分析に使う。
