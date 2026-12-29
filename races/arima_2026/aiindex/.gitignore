@@ -17,3 +17,4 @@ out/run2/pred_old_eval.csv
 data/features_r3.pkl
 data/race_*.log
 data/features_r3b.pkl
+out/marks/pred_marks_old.csv
