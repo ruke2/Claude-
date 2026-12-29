@@ -1,0 +1,15 @@
+/home/user/Claude-/models/ai_index/scripts/features.py:40: DtypeWarning: Columns (0: 内外) have mixed types. Specify dtype option on import or set low_memory=False.
+  d = pd.read_csv(R + 'data/runs_2yo.csv', dtype={'race_key': str, 'horse_id': str, '騎手ID': str, '調教師ID': str})
+b2 feats 6 s nonnull {'b2_jk_band_rate': 0.989, 'b2_jk_band_n': 1.0, 'b2_jk_course_rate': 0.912, 'b2_jk_course_n': 1.0}
+B1 0.0 (163, [150, 161, 207, 165, 166, 145, 129, 157, 189]) 2534
+B1 1.0 (126, [114, 97, 86, 126, 111, 129, 128, 131, 211]) 4029
+B1 2.0 (74, [71, 83, 79, 56, 47, 74, 89, 73, 90]) 4889
+B2 (211, [212, 296, 211, 168, 224, 199, 209, 180, 199]) 7413
+year 2020 5234 8897
+year 2021 5113 10176
+year 2022 4961 11478
+year 2023 4819 13168
+year 2024 4683 14684
+year 2025 4612 16370
+year 2026 4585 18013
+MARKS_B_DONE 18014
