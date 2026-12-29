@@ -1,0 +1,6 @@
+/home/user/Claude-/races/arima_2026/aiindex/scripts/features.py:263: PerformanceWarning: DataFrame is highly fragmented.  This is usually the result of calling `frame.insert` many times, which has poor performance.  Consider joining all columns at once using pd.concat(axis=1) instead. To get a de-fragmented frame, use `newframe = frame.copy()`
+  f[c] = d[c].values
+build 278 s
+v3 374 s
+all 482 s
+(558126, 175) {2015: 3326, 2016: 3326, 2017: 3329, 2018: 3328, 2019: 3325, 2020: 3331, 2021: 3329, 2022: 3331, 2023: 3329, 2024: 3327, 2025: 3335, 2026: 3259}
