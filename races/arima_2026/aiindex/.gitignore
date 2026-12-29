@@ -18,3 +18,4 @@ data/features_r3.pkl
 data/race_*.log
 data/features_r3b.pkl
 out/marks/pred_marks_old.csv
+out/marks_b/pred_marks_b_old.csv
