@@ -1,0 +1,31 @@
+2023-01-15 2 23 35
+2023-02-11 1 13 45
+2023-03-19 3 46 58
+2023-07-02 2 32 71
+2023-10-14 1 13 85
+2023-11-26 2 31 96
+2024-06-16 1 16 112
+2024-10-27 3 41 128
+2024-12-01 1 13 143
+2025-05-25 2 35 160
+2025-06-07 1 15 177
+2025-09-13 1 15 193
+races 20 rows 293 total mismatches 0
+                      mismatch  nonnull
+feature                                
+b2_bms_band_n                0      293
+b2_bms_band_top3             0      290
+b2_bms_place_top3            0      289
+b2_jk_band_n                 0      293
+b2_jk_band_rate              0      291
+b2_jk_course_n               0      293
+b2_jk_course_rate            0      284
+b2_self_band_bestfig         0      263
+b2_self_band_finpct          0      263
+b2_self_band_n               0      293
+b2_self_band_top3            0      263
+b2_self_course_n             0      293
+b2_self_course_top3          0      130
+b2_sire_band_n               0      293
+b2_sire_band_top3            0      290
+b2_sire_place_top3           0      292
