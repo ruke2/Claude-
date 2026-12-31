@@ -20,8 +20,12 @@ assert d['s_B1'].notna().all()
 d['top3'] = (pd.to_numeric(d['fin'], errors='coerce') <= 3).astype(int)
 d['date'] = pd.to_datetime(d['date'])
 if a.feat:
-    F = pd.read_csv(a.feat, dtype={'race_key': str}, usecols=['race_key', '馬番', 'l_c4', 'nrun', 'n_sameturf'], low_memory=False)
-    d = d.merge(F, on=['race_key', '馬番'], how='left', validate='1:1', suffixes=('', '_f'))
+    hdr = pd.read_csv(a.feat, nrows=0).columns
+    key = ['race_key', '馬番'] if '馬番' in hdr else ['race_key', 'horse_id']   # 古馬の型の表は horse_id で結合する
+    F = pd.read_csv(a.feat, dtype={'race_key': str, 'horse_id': str}, usecols=key + ['l_c4', 'nrun', 'n_sameturf'], low_memory=False)
+    if 'horse_id' in key:
+        d['horse_id'] = d['horse_id'].astype(str)
+    d = d.merge(F, on=key, how='left', validate='1:1', suffixes=('', '_f'))
     nr = d['nrun_f'] if 'nrun_f' in d else d['nrun']
     d['t_sen'] = (d['l_c4'] <= 0.25).astype(float)
     d['t_sashi'] = (d['l_c4'] > 0.60).astype(float)
