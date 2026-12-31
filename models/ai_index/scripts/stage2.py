@@ -25,10 +25,10 @@ os.makedirs(OUT, exist_ok=True)
 SEEDS = [0, 1, 2]
 P = pd.read_csv(pa, dtype={'race_key': str, 'horse_id': str}, low_memory=False)
 P = P[P[flag].astype(bool)].reset_index(drop=True)
-Bb = pd.read_csv(pb, dtype={'race_key': str, 'horse_id': str}, low_memory=False, usecols=lambda c: c in ['race_key', 'horse_id'] or c.startswith('s_B2'))
+Bb = pd.read_csv(pb, dtype={'race_key': str, 'horse_id': str}, low_memory=False, usecols=lambda c: c in ['race_key', 'horse_id'] or c.startswith('s_B1') or c.startswith('s_B2'))
 P = P.merge(Bb, on=['race_key', 'horse_id'], how='left', validate='one_to_one')
 P = P.drop(columns=[c for c in ['class', 'dist'] if c in P.columns]).merge(FT, on=['race_key', 'horse_id'], how='left', validate='one_to_one')
-assert P['s_B2'].notna().all()
+assert P['s_B2'].notna().all() and P['s_B1'].notna().all()
 P = add_a1_a4(P, A)
 for sd in SEEDS:
     q = P[['race_key', '馬番'] + [f's_{c}_{sd}' for c in ['A0', 'A2', 'A3']]].rename(columns={f's_{c}_{sd}': f's_{c}' for c in ['A0', 'A2', 'A3']})
@@ -82,12 +82,22 @@ for rule in rules:
     dl = fit[rule]['delta']
     mc = m5(adj(P['s_A0'].values, rule, dl)); sc = {s: m5(adj(P[f's_A0_{s}'].values, rule, dl)) for s in SEEDS}
     r2res[rule] = {**fit[rule], 'M5_2023_2025': float(mc.loc[ev].mean()), 'M5_2026': float(mc.loc[y26].mean()), **conditions(mc, M0, sc, S0)}
+nb = []
+for rule in rules:
+    dl = fit[rule]['delta']
+    for i in range(len(rule)):
+        for step in (-0.1, 0.1):
+            x = list(dl); x[i] = round(x[i] + step, 1)
+            if 0 <= x[i] <= 1.0:
+                nb.append({'rule': 'R2-' + rule, 'delta': x, '動かした項': rule[i], 'M5_2020_2022': yearmean(m5(adj(P['s_A0'].values, rule, x)), [2020, 2021, 2022]), '選んだ点の M5': fit[rule]['M5_2020_2022']})
+pd.DataFrame(nb).to_csv(OUT + 'r2_neighbors.csv', index=False, encoding='utf-8-sig')
 out = {'A0': {'M5_2020_2022': a0sel, 'M5_2023_2025': float(M0.loc[ev].mean()), 'M5_2026': float(M0.loc[y26].mean())}, 'R2': r2res, 'R2_chosen': chosen_r2}
 # ---- 16.2 S ----
 attr = P.groupby('race_key').agg(date=('date', 'first'), cls=('class', 'first'), dist=('dist', 'first'), place=('place', 'first')).reindex(races)
 attr['cls'] = CLS(attr['cls'].astype(str).values); attr['band'] = pd.cut(attr['dist'], EDGES, labels=False)
 attr['season'] = season.values
-cand = ['A4', 'B2']
+cand = ['A2', 'A3', 'A4', 'B1', 'B2']  # 16.5 Q9 (a): 13・15章の A0 以外の候補すべて
+THR = 1 - 0.025 / len(cand)  # 16.5 Q10
 MS = {c: m5(P[f's_{c}'].values) for c in ['A0'] + cand}
 MSs = {(c, s): m5(P[f's_{c}_{s}'].values) for c in ['A0'] + cand for s in SEEDS}
 def boot_vec(d):
@@ -107,7 +117,7 @@ def choose(r, M):
     best = None
     for c in cand:
         d = (M[c] - M['A0']).loc[idx].values
-        if boot_vec(d) < 0.975: continue
+        if boot_vec(d) < THR: continue
         yrs = s.groupby('season').size(); yrs = yrs[yrs >= 5].index
         wins = [ (M[c].loc[s.index[s['season'] == y]].mean() > M['A0'].loc[s.index[s['season'] == y]].mean()) for y in yrs]
         if sum(wins) >= 2 and sum(wins) / max(len(wins), 1) >= 2 / 3:
