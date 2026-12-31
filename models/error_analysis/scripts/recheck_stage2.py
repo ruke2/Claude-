@@ -14,7 +14,7 @@ a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
 
 A = pd.read_csv(a.p13, dtype={'race_key': str}, low_memory=False); A = A[A[a.sub] == True]
 Bd = pd.read_csv(a.p15, dtype={'race_key': str}, low_memory=False)
-bc = [c for c in Bd.columns if c.startswith('s_B')] + (['band'] if 'band' in Bd.columns else [])
+bc = [c for c in Bd.columns if c.startswith('s_B')] + [c for c in ['dist'] if c in Bd.columns and c not in A.columns]
 d = A.merge(Bd[['race_key', '馬番'] + bc], on=['race_key', '馬番'], how='left', validate='1:1')
 assert d['s_B1'].notna().all()
 d['top3'] = (pd.to_numeric(d['fin'], errors='coerce') <= 3).astype(int)
