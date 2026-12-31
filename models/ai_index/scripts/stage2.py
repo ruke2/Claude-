@@ -138,8 +138,8 @@ mS_seed = {s: pd.Series([MSs[(c, s)].loc[r] for r, c in C[f'選んだ候補_シ�
 full = lambda x, base: base.copy().where(~base.index.isin(x.index), x.reindex(base.index))
 out['S'] = conditions(full(mS, M0), M0, {s: full(mS_seed[s], S0[s]) for s in SEEDS}, S0)
 out['S'].update({'M5_2023_2025': float(full(mS, M0).loc[ev].mean()), 'M5_2026': float(full(mS, M0).loc[y26].mean()),
-                 'A0のままの割合': float((C['選んだ候補'] == 'A0').mean()), '切り替え': C[C['選んだ候補'] != 'A0'].groupby(['season', '選んだ候補']).size().to_dict(),
-                 '段階の分布': C['段階'].value_counts().sort_index().to_dict()})
+                 'A0のままの割合': float((C['選んだ候補'] == 'A0').mean()), '切り替え': {f'{k[0]}_{k[1]}': int(v) for k, v in C[C['選んだ候補'] != 'A0'].groupby(['season', '選んだ候補']).size().items()},
+                 '段階の分布': {str(k): int(v) for k, v in C['段階'].value_counts().sort_index().items()}})
 json.dump(out, open(OUT + 'stage2_result.json', 'w'), ensure_ascii=False, indent=1, default=lambda o: o if not isinstance(o, tuple) else str(o))
 pd.DataFrame({'race_key': races, 'year': season.values, 'M5_A0': M0.values, **{f'M5_R2_{r}': m5(adj(P['s_A0'].values, r, fit[r]['delta'])).values for r in rules},
               'M5_S': full(mS, M0).values}).to_csv(OUT + 'm5_by_race_stage2.csv', index=False, encoding='utf-8-sig')
